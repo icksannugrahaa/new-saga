@@ -1,0 +1,21 @@
+{
+  "name": "san-saga",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.14.0",
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:web": "pnpm --filter @san-saga/web dev",
+    "dev:server": "pnpm --filter @san-saga/game-server dev",
+    "dev:api": "pnpm --filter @san-saga/api dev",
+    "import:battle": "node scripts/extract-origin-heroes.mjs .turbo/origin/combat.json && pnpm --filter @san-saga/shared build && node scripts/import-origin-timings.mjs .turbo/origin/combat.json && pnpm --filter @san-saga/shared build && node scripts/import-origin-effects.mjs .turbo/origin/combat.json && node scripts/import-origin-hud.mjs",
+    "build": "turbo run build",
+    "build:wasm": "node scripts/build-origin-wasm.mjs",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.4",
+    "typescript": "^5.8.3"
+  }
+}

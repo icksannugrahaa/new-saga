@@ -1,0 +1,34 @@
+# Dependencies and build output
+node_modules/
+.pnpm-store/
+dist/
+.turbo/
+.vite/
+*.tsbuildinfo
+
+# Tests and logs
+coverage/
+playwright-report/
+test-results/
+*.log
+
+# Local configuration and API data
+*.local
+.env
+.env.*
+!.env.example
+/apps/api/data/
+
+# Local game files and imported assets
+/origin/
+/apps/web/public/assets/origin/
+
+# Local audit reports and playtest results
+/audit-hero/
+/cek-hero-ls-origin.xlsx
+~$*.xlsx
+
+# OS and development tools
+.DS_Store
+Thumbs.db
+/.github/modernize/.runtime/
