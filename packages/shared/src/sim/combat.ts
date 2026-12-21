@@ -1,11 +1,10 @@
 import { contactBoxes, impactPoint, touchesFighter, type ContactBox } from "./contact.js";
 import { spendRound } from "./ammo.js";
 import { doubles, origin, resolveWound } from "./wasm/origin.js";
-import { weaponHero } from "../data/heroes/index.js";
 import { floorAt } from "../data/arenas/terrain.js";
 import { ticks, volleyMove } from "../data/attackTiming.js";
 import { LS_GEAR, LS_COMMON, LS_BUFFS, LS_HEROES, LS_MOVES, LS_ATTRIBUTES } from "../data/catalog/lsAttackCues.js";
-import { findMoveDef, getHero } from "../data/heroes/index.js";
+import { findMoveDef, getHero, holdingBomb, weaponHero } from "../data/heroes/index.js";
 import { getArena } from "../data/arenas/sky_platform.js";
 import { getSkill } from "../data/skills/index.js";
 import {
@@ -162,7 +161,10 @@ export function dropOneGear(
     player.state = player.grounded ? "IDLE" : "FALL";
     player.stateFrame = 0;
   }
-  if (slotToDrop === "weapon") player.nextBasic = undefined;
+  if (slotToDrop === "weapon") {
+    player.nextBasic = undefined;
+    player.bombTicks = undefined;
+  }
   player.skillCooldowns[slotToDrop] = 0;
   syncActiveHeroToSlot(player);
 
@@ -247,6 +249,7 @@ function handleHeroKo(
   // Count the defeat once, regardless of how many heroes are on the bench.
   // A gear save never reaches this handler. Environmental KOs still score.
   if (!training) world.teamScores[opponent] += world.mode === "fight" ? 10 : 1;
+  victim.superBomb = victim.bombTicks = undefined;
   victim.deaths++;
   if (killer) killer.kills++;
   const limitedLives = world.mode === "1v1" || world.mode === "2v2";
@@ -347,6 +350,7 @@ export function applyDropOut(world: WorldState, player: PlayerState): void {
   }
   clearMoveState(player);
   player.warCryUntil = player.impactFloor = player.impactSide = undefined;
+  player.superBomb = player.bombTicks = undefined;
   player.ringOuts++;
   player.state = "DROP_OUT";
   player.stateFrame = 0;
@@ -824,7 +828,7 @@ function rememberContact(attacker: PlayerState, key: string, move: AttackMoveDef
 export function resolveMeleeHitsAndSpawns(world: WorldState): void {
   for (const attacker of world.players) {
     if (attacker.state === "KO" || attacker.state === "DROP_OUT") continue;
-    if (attacker.bombTicks && --attacker.bombTicks === 0) {
+    if (attacker.bombTicks === 0) {
       attacker.bombTicks = undefined;
       if (attacker.equippedGear.weapon && weaponHero(attacker) === "captain_hook") {
         const blast = getHero("captain_hook").holdAttack;
@@ -840,8 +844,24 @@ export function resolveMeleeHitsAndSpawns(world: WorldState): void {
     }
     if (!attacker.activeMoveId) continue;
 
-    const base = findMoveDef(weaponHero(attacker), attacker.activeMoveId);
+    let base = findMoveDef(weaponHero(attacker), attacker.activeMoveId);
     if (!base || !isMoveHitboxActive(base, attacker.stateFrame)) continue;
+
+    // ObjectItemSkill equips at the start of the loop. Only a later D
+    // reaches the throw marker, with the item's own damage and fuse.
+    if (base.contactTrack === "captain_hook.skill_armor" || base.contactTrack === "captain_hook.jump_skill_armor") {
+      attacker.superBomb = true;
+      continue;
+    }
+    const throwing = base.contactTrack === "captain_hook.release" || base.contactTrack === "captain_hook.jump_hold";
+    if (throwing) {
+      if (!holdingBomb(attacker) || attacker.projectileSpawned) continue;
+      if (attacker.superBomb) {
+        const skill = getSkill(getHero("captain_hook").defaultSkills.armor);
+        base = base.contactTrack === "captain_hook.jump_hold" ? skill.airMove! : skill.move;
+      }
+      attacker.superBomb = attacker.bombTicks = undefined;
+    }
 
     // Snapshot offensive modifiers on release so a later swap cannot change a flying arrow.
     const gather = base.contactTrack === "grand_templar.release" ? attacker.chargePower : 0;
@@ -893,7 +913,7 @@ export function resolveMeleeHitsAndSpawns(world: WorldState): void {
     if (spec) {
       if (attacker.projectileSpawned) continue;
       attacker.projectileSpawned = true;
-      if (!attacker.activeSkillSlot && (move.animClip.startsWith("release") || move.animClip.startsWith("atk_jump")) &&
+      if (!throwing && !attacker.activeSkillSlot && (move.animClip.startsWith("release") || move.animClip.startsWith("atk_jump")) &&
           !spendRound(attacker)) continue;
       if (move.contactTrack === "crazy_miner.release") {
         const mines = world.projectiles.filter(p => p.ownerId === attacker.id && p.moveId === move.id);
@@ -935,7 +955,8 @@ export function resolveMeleeHitsAndSpawns(world: WorldState): void {
           ownerId: attacker.id, team: attacker.team, moveId: move.id,
           pos: spawnPos,
           vel: { x: fwd.x * speed, y: spec.lifts?.[shot] ?? slope * speed, z: fwd.z * speed },
-          gravity: spec.lifts ? GRAVITY : undefined, collisionDelay: spec.collisionDelay,
+          gravity: spec.bombTrigger ? LS_COMMON.mapGravity : spec.lifts ? GRAVITY : undefined,
+          collisionDelay: spec.collisionDelay,
           radius: spec.radius, lifetime: spec.lifetimeFrames, piercing: spec.piercing,
           color: spec.color, hitTargets: [], move: count > 1 ? volleyMove(move, shot) : move,
         });
@@ -1067,19 +1088,40 @@ export function resolveProjectiles(world: WorldState): void {
       proj.vel.x = dx / distance * LS_ATTRIBUTES[1325].speed;
       proj.vel.z = dz / distance * LS_ATTRIBUTES[1325].speed;
     }
+    const spec = proj.move.spawnProjectile;
+    const bomb = spec?.bombTrigger;
+    // Both Hook bomb classes translate before applying room gravity.
+    const gravity = proj.gravity ?? 0;
+    const previousY = proj.pos.y;
     const i = origin.integrate(proj.pos.x, proj.pos.y, proj.pos.z, proj.vel.x, proj.vel.y,
-      proj.vel.z, DT, 0, 0, proj.gravity ?? 0) / 8;
+      proj.vel.z, DT, 0, 0, bomb ? 0 : gravity) / 8;
     proj.pos.x = doubles[i];
     proj.pos.y = doubles[i + 1];
     proj.pos.z = doubles[i + 2];
-    proj.vel.y = doubles[i + 3];
+    proj.vel.y = doubles[i + 3] - (bomb ? gravity * DT : 0);
     proj.lifetime--;
 
-    if (proj.lifetime <= 0) continue;
-    // An arrow fired from a lower terrace cannot pass through the next block.
-    const spec = proj.move.spawnProjectile;
+    if (!bomb && proj.lifetime <= 0) continue;
     let detonated = false;
-    if (spec?.terrainGap !== undefined) {
+    if (bomb) {
+      const floor = floorAt(arena, proj.pos.x, proj.pos.z, Math.max(previousY, proj.pos.y) + 0.001);
+      const landed = floor !== null && proj.pos.y <= floor;
+      if (landed) {
+        proj.pos.y = floor;
+        proj.vel.x = proj.vel.y = proj.vel.z = 0;
+        proj.gravity = undefined;
+      }
+      // Bomb Shower bursts on landing. Thrown bombs can rest on the floor
+      // until throw_explosion_duration. Their blast radius is not a flying hitbox.
+      if (proj.collisionDelay) proj.collisionDelay--;
+      if (proj.lifetime > 0 && !(bomb === "landing" && landed && !proj.collisionDelay)) {
+        survivors.push(proj);
+        continue;
+      }
+      detonated = true;
+      world.events.push({ type: "ground_impact", moveId: proj.moveId, tick: world.tick,
+        playerId: proj.ownerId, pos: { ...proj.pos }, radius: proj.radius });
+    } else if (spec?.terrainGap !== undefined) {
       // Shock Wave travels on the floor and cannot bridge a void or tall step.
       const offset = spec.spawnOffset.y;
       const prev = proj.pos.y - offset;
@@ -1117,7 +1159,7 @@ export function resolveProjectiles(world: WorldState): void {
       Math.hypot(proj.pos.x - obj.pos.x, proj.pos.z - obj.pos.z) <= obj.radius + Math.min(0.3, proj.radius));
     if (obstacle) {
       obstacle.durability = Math.max(0, obstacle.durability! - proj.move.damage);
-      continue;
+      if (!bomb) continue;
     }
     let consumed = detonated;
     const owner = world.players.find((p) => p.id === proj.ownerId) ?? null;
@@ -1172,7 +1214,7 @@ export function resolveProjectiles(world: WorldState): void {
 }
 
 export function nearestPickup(world: WorldState, p: PlayerState): DroppedGear | undefined {
-  if (!p.grounded || (p.state !== "IDLE" && p.state !== "RUN")) return;
+  if (holdingBomb(p) || !p.grounded || (p.state !== "IDLE" && p.state !== "RUN")) return;
   const arena = getArena(world.arenaId);
   const box = fighterHurtbox(p);
   let best: DroppedGear | undefined;
@@ -1255,6 +1297,10 @@ function crossingDuringAttack(player: PlayerState): boolean {
   if (player.state === "SKILL_CAST") {
     const skip = findMoveDef(weaponHero(player), player.activeMoveId)?.moveAttack?.skip;
     return !!skip && player.stateFrame >= skip[0] && player.stateFrame < skip[1];
+  }
+  if (player.activeMoveId === "captain_hook_atk_dash") {
+    const dash = LS_MOVES["captain_hook.atk_dash"];
+    return player.stateFrame >= ticks(dash.skipStart * dash.rate) && player.stateFrame < ticks(dash.skipEnd * dash.rate);
   }
   if (player.activeMoveId === "desert_blader_release") {
     const attack = getHero("desert_blader").holdAttack;

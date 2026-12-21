@@ -20,7 +20,7 @@ export const CHARGE_PROFILE: Record<HeroId, ReturnType<typeof charge>> = {
   ...Object.fromEntries(EXPANSION_IDS.map(id => {
     const data = LS_HEROES[id];
     const label = data.weaponType === "HEAL_STAFF" ? "Heal" : data.weaponType === "MAGIC_STAFF" ? "Target" :
-      data.dashType === "ROLLING_AIM" ? "Aim" : data.weaponType === "MINE" ? "Mine" : "Strike";
+      data.dashType === "ROLLING_AIM" ? "Aim" : data.weaponType === "MINE" ? "Mine" : data.weaponType === "HOOK" ? "Arm bomb" : "Strike";
     return [id, charge(id, label)];
   })) as Record<typeof EXPANSION_IDS[number], ReturnType<typeof charge>>,
   iron_knight: charge("iron_knight", "Thrust"),

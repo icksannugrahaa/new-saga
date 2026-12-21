@@ -909,6 +909,7 @@ describe("San Saga 60Hz combat simulation", () => {
       for (const btn of [BTN_SKILL_W, BTN_SKILL_A, BTN_SKILL_H, BTN_SKILL_T]) {
         p1.state = "IDLE";
         p1.activeMoveId = null;
+        p1.superBomb = undefined;
         p1.hitstopTimer = 0;
         p1.hitstunTimer = 0;
         p1.prevButtons = 0;

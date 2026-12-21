@@ -273,7 +273,16 @@ export class EntityView {
     }
   }
 
-  private resolveAnimClip(player: PlayerState): {
+  private resolveAnimClip(player: PlayerState) {
+    const phase = this.baseAnimClip(player);
+    if (player.superBomb && this.originHero && !player.activeMoveId &&
+        ["IDLE", "RUN", "JUMP", "FALL", "LANDING", "SPRINT", "DASH"].includes(player.state)) {
+      phase.clip = this.originHero.carryClip(phase.clip, player.equippedGear.armor);
+    }
+    return phase;
+  }
+
+  private baseAnimClip(player: PlayerState): {
     clip: string; loop: boolean; frames?: number; frame?: number;
   } {
     const actions = this.originHero?.actions;
@@ -311,11 +320,14 @@ export class EntityView {
       const moving = Math.hypot(player.vel.x, player.vel.z) > 0.2;
       return { clip: moving && hasWeaponClip("reload_move") ? "reload_move" : "reload", loop: true };
     }
+    if (player.state === "HOLD_CHARGE" && id === "captain_hook" && hasWeaponClip("equip_bomb")) {
+      // Both equip clips share one clock, including when direction changes.
+      const moving = player.bombEquipMoving && hasWeaponClip("charge_move");
+      return { clip: moving ? "charge_move" : "equip_bomb", loop: true,
+        frame: frame / LS_HEROES.captain_hook.equipRate };
+    }
     if (player.state === "HOLD_CHARGE" && hasWeaponClip("charge_move") && Math.hypot(player.vel.x, player.vel.z) > 0.2)
       return { clip: "charge_move", loop: true };
-    if (player.state === "HOLD_CHARGE" && id === "captain_hook" && hasWeaponClip("equip_bomb")) {
-      return { clip: "equip_bomb", loop: false, frame, frames: (LS_HEROES.captain_hook.equipMs + 100) * TICK_RATE / 1000 };
-    }
     if (player.state === "HOLD_CHARGE" && hasWeaponClip("charge")) {
       const weapon = LS_HEROES[id];
       if (player.bowJumpReady !== undefined && weapon.jumpType === "AIM_JUMP") {
@@ -377,7 +389,7 @@ export class EntityView {
           }
         }
         if (move.rushSpeed && elapsed >= motion) return { clip: "dash", loop: true };
-        return { clip: move.animClip, frames: motion, frame: elapsed, loop: false };
+        return { clip: move.animClip, frames: move.clipFrames ?? motion, frame: elapsed, loop: false };
       }
     }
     switch (player.state) {
@@ -745,14 +757,19 @@ export class EntityView {
       this.glbHolder.position.y = this.originHero && player.impactFloor !== undefined
         ? (player.impactFloor - py) / size : 0;
       const phase = this.resolveAnimClip(player);
-      const throwing = player.activeMoveId === "captain_hook_release" || player.activeMoveId === "captain_hook_jump_hold";
-      const bomb = !!player.bombTicks || (throwing && !player.projectileSpawned);
+      // The mesh appears at fire_s, before the in-hand fuse begins.
+      const equipping = phase.clip === "equip_bomb" ||
+        (phase.clip === "charge_move" && weaponHero(player) === "captain_hook");
+      const bomb = !!player.bombTicks || (equipping &&
+        player.stateFrame >= Math.round(LS_HEROES.captain_hook.armMs * TICK_RATE / 1000));
       if (this.originHero) this.originHero.syncEquippedGear(player.heroId, player.equippedGear, {
-        clip: phase.clip, slot: player.activeSkillSlot, bomb,
+        clip: phase.clip, slot: player.activeSkillSlot, bomb, superBomb: player.superBomb, frame: player.stateFrame,
       });
       else this.syncGearVisuals(player);
       const { loop, frames, frame } = phase;
-      const gear = player.equippedGear[phase.clip.startsWith("tumble_") ? "armor" : player.activeSkillSlot ?? "weapon"];
+      const itemThrow = weaponHero(player) !== "captain_hook" &&
+        (player.activeMoveId === "captain_hook_release" || player.activeMoveId === "captain_hook_jump_hold");
+      const gear = player.equippedGear[itemThrow || phase.clip.startsWith("tumble_") ? "armor" : player.activeSkillSlot ?? "weapon"];
       const override = gear && gear + "_" + phase.clip;
       const clip = override && model.actions.has(override) ? override : phase.clip;
       const isNewMove = Boolean(player.activeMoveId) && player.moveHitId !== this.lastMoveHitId;

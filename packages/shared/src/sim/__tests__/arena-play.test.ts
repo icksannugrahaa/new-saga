@@ -265,6 +265,11 @@ describe("Sandbox skill gauge", () => {
           advance(w, (skill.move.preFrames ?? 0) + 1);
           advance(w, 1, BTN_ATTACK);
         }
+        if (skill.source === "SUPERBOMB") {
+          advance(w, 30);
+          expect(p.superBomb).toBe(true);
+          advance(w, 1, BTN_ATTACK);
+        }
         // Allow upward boosts to land before testing a second grounded cast.
         advance(w, 120 + skill.move.startupFrames + skill.move.activeFrames + skill.move.recoveryFrames);
         expect(p.state, skill.source).toBe("IDLE");

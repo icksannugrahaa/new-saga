@@ -2,6 +2,9 @@ import * as THREE from "three";
 import { OriginEffects } from "./OriginEffects";
 import {
   GEAR_SLOTS,
+  getHero,
+  getSkill,
+  TICK_RATE,
   parseAni,
   parseDds,
   parseMaterialTxt,
@@ -57,6 +60,14 @@ type OriginHeroesManifest = {
   }>;
 };
 
+type GearPhase = {
+  slot: GearSlot | null;
+  clip: string;
+  bomb: boolean;
+  superBomb?: boolean;
+  frame: number;
+};
+
 type CachedPart = {
   msh: IoMeshData;
   materials: IoMaterialDef[];
@@ -70,11 +81,12 @@ export type OriginCharacterInstance = {
   mixer: THREE.AnimationMixer;
   actions: Map<string, THREE.AnimationAction>;
   currentClip: string | null;
+  carryClip: (base: string, armor: string | null) => string;
   playClip: (name: string, loop?: boolean, forceRestart?: boolean) => void;
   syncEquippedGear: (
     heroId: HeroId,
     equippedGear: Record<GearSlot, string | null>,
-    phase?: { slot: GearSlot | null; clip: string; bomb: boolean }
+    phase?: GearPhase
   ) => void;
   update: (dt: number) => void;
   dispose: () => void;
@@ -258,6 +270,17 @@ export async function loadOriginCharacter(
   partsGroup.name = "OriginParts";
   root.add(partsGroup);
 
+  // The equipped object uses the same shell and fuse as the airborne item.
+  // It follows the two hands in model space, keeping the fuse upright.
+  const right = builtSkel.boneByName.get("Bip01 R Hand")!;
+  const left = builtSkel.boneByName.get("Bip01 L Hand")!;
+  const head = builtSkel.boneByName.get("Bip01 Head")!;
+  const point = new THREE.Vector3();
+  let held: OriginEffects | undefined;
+  const grip = new THREE.Vector3();
+  let throwFrame: number | undefined;
+  let airThrow = false;
+  let heldTime = 0;
   const mountedParts = new Map<string, THREE.SkinnedMesh>();
   const mountedOutlines = new Map<string, THREE.SkinnedMesh>();
   const loadingParts = new Set<string>();
@@ -314,7 +337,7 @@ export async function loadOriginCharacter(
   const syncEquippedGear = (
     currentHeroId: HeroId,
     equippedGear: Record<GearSlot, string | null>,
-    phase?: { slot: GearSlot | null; clip: string; bomb: boolean }
+    phase?: GearPhase
   ) => {
     const item = phase?.slot && equippedGear[phase.slot];
     const owner = item && resolveHeroIdForSkill(item);
@@ -323,7 +346,19 @@ export async function loadOriginCharacter(
     const prop = propSet && !clip.includes("ready_") && propSet[clip.startsWith("finish_") ? 2 : clip.startsWith("loop_") ? 1 : 0];
     const bomb = phase?.bomb && manifest.castEffects.captain_hook.bombPart;
     const key = `${currentHeroId}|${equippedGear.weapon ?? ""}|${equippedGear.armor ?? ""}|${equippedGear.helm ?? ""}|${equippedGear.trinket ?? ""}`;
-    const visibleKey = [key, prop, bomb].join("|");
+    airThrow = clip === "jump_hold";
+    throwFrame = clip === "release" || airThrow ? phase?.frame : undefined;
+    if (phase?.superBomb && !held) {
+      held = new OriginEffects(new THREE.Group(), new Map(), ORIGIN_CHAR_OPTS.scale);
+      held.root.name = "SuperBomb";
+      root.add(held.root);
+      heldTime = 0;
+    } else if (!phase?.superBomb && held) {
+      held.dispose();
+      held.root.removeFromParent();
+      held = undefined;
+    }
+    const visibleKey = [key, prop, bomb, !!held].join("|");
     if (visibleKey === lastGearKey) return;
     lastGearKey = visibleKey;
 
@@ -335,7 +370,9 @@ export async function loadOriginCharacter(
       if (owner === currentHeroId) continue;
       if (slot === "armor") {
         for (const [key, file] of Object.entries(manifest.clips[owner])) {
-          if (key.startsWith("tumble_")) void loadClip(id + "_" + key, file);
+          if (key.startsWith("tumble_") || (owner === "captain_hook" && (key === "release" || key === "jump_hold"))) {
+            void loadClip(id + "_" + key, file);
+          }
         }
       }
       if (slot === "weapon") {
@@ -387,7 +424,8 @@ export async function loadOriginCharacter(
     // Weapon
     if (equippedGear.weapon !== null) {
       const weaponOwner = resolveHeroIdForSkill(equippedGear.weapon);
-      desired.add(manifest.heroes[weaponOwner].weapon);
+      // Hook's weapon mesh includes his fingers and the left prosthesis.
+      if (!held || weaponOwner === "captain_hook") desired.add(manifest.heroes[weaponOwner].weapon);
     }
 
     if (prop && owner && phase?.slot) {
@@ -473,6 +511,24 @@ export async function loadOriginCharacter(
     mixer,
     actions,
     currentClip: null,
+    carryClip(base, armor) {
+      const poseKey = heroId === "captain_hook" ? "loop_armor" : armor + "_loop_armor";
+      const pose = actions.get(poseKey)?.getClip();
+      if (!pose) return base;
+      if (base === "idle" || base === "hand_idle") return poseKey;
+      // Keep the locomotion root and legs. Borrow only the upper body of
+      // hook_asd_loop, so walking or jumping cannot drop the bomb pose.
+      const motion = actions.get(base)?.getClip();
+      if (!motion) return poseKey;
+      const key = "carry_" + base;
+      if (!actions.has(key)) {
+        const lower = (track: THREE.KeyframeTrack) =>
+          /^Bip01(?:[.]| Pelvis[.]| [LR] (?:Thigh|Calf|Foot|Toe))/.test(track.name);
+        const tracks = [...motion.tracks.filter(lower), ...pose.tracks.filter(t => !lower(t))];
+        actions.set(key, mixer.clipAction(new THREE.AnimationClip(key, motion.duration, tracks)));
+      }
+      return key;
+    },
     playClip(name: string, loop = true, forceRestart = false) {
       const requested = name.toLowerCase();
       // A mixed gear clip can still be loading. Keep the fallback's real
@@ -501,7 +557,7 @@ export async function loadOriginCharacter(
         prev.enabled = true;
         prev.setEffectiveWeight(1);
         // Match SetLoopAni / SetActionAni for locomotion and weapon attacks.
-        const fade = /(?:^|_)return_/.test(key) ? 0 :
+        const fade = held ? 0.1 : /(?:^|_)return_/.test(key) ? 0 :
           /(?:^|_)(?:idle|run|dash|atk_dash)$/.test(key) ? 0.1 :
           /(?:^|_)atk_\d+$/.test(key) ? 0.03 : loop ? 0.055 : 0.035;
         if (fade) next.crossFadeFrom(prev, fade, false);
@@ -513,11 +569,36 @@ export async function loadOriginCharacter(
     syncEquippedGear,
     update(dt: number) {
       mixer.update(dt);
+      if (!held) return;
+      heldTime += dt;
+      held.sync("flight:captain_hook_skill_armor", heldTime * TICK_RATE, true);
+      const pos = root.worldToLocal(right.getWorldPosition(held.root.position));
+      if (throwFrame !== undefined) {
+        grip.copy(pos).sub(root.worldToLocal(right.parent!.getWorldPosition(point))).normalize()
+          .multiplyScalar(0.22).add(pos);
+      }
+      pos.lerp(root.worldToLocal(left.getWorldPosition(point)), 0.5);
+      const headY = root.worldToLocal(head.getWorldPosition(point)).y;
+      // Raise the shell in front of the face, then clear the brim.
+      const raise = THREE.MathUtils.smoothstep(pos.y - headY, -0.25, 0.35);
+      pos.y += held.floorOffset + 0.17 * raise;
+      pos.z += 0.08 + 0.46 * (1 - raise);
+      if (throwFrame !== undefined) {
+        // Transfer to the throwing hand, then meet the simulation at fire_s.
+        const hook = getHero("captain_hook");
+        const skill = getSkill(hook.defaultSkills.armor);
+        const release = airThrow ? hook.bombThrowAir! : hook.holdAttack;
+        const offset = (airThrow ? skill.airMove! : skill.move).spawnProjectile!.spawnOffset;
+        const remaining = release.startupFrames - throwFrame;
+        pos.lerp(grip, THREE.MathUtils.smoothstep(throwFrame, 0, 0.1 * TICK_RATE));
+        pos.lerp(point.set(offset.x, offset.y, offset.z), 1 - THREE.MathUtils.smoothstep(remaining, 1, 5));
+      }
     },
     dispose() {
       disposed = true;
       this.effects.dispose();
       this.statusEffects.dispose();
+      held?.dispose();
       mixer.stopAllAction();
       mixer.uncacheRoot(mixerRoot);
       for (const mesh of mountedParts.values()) {

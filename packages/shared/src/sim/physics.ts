@@ -107,7 +107,7 @@ export function integratePlayerPhysics(
   // The FSM sets velocity after physics. Carry the prior scalar through
   // snapshots so ProcessCurMoveSpeed uses the mean speed on the next step.
   if (before !== undefined && (player.state === "IDLE" || player.state === "RUN" ||
-      player.state === "SPRINT" || action?.moveAttack)) {
+      player.state === "SPRINT" || player.state === "HOLD_CHARGE" || action?.moveAttack)) {
     const after = Math.hypot(player.vel.x, player.vel.z);
     if (after > 0) {
       const correction = (before / after - 1) * DT * 0.5;
@@ -135,7 +135,8 @@ export function integratePlayerPhysics(
         // Sprint attacks retain speed until fire_sliding. Savage swings and
         // Robin's crossing shot use room friction once their slide begins.
         const savageSwing = action?.branchCount && weaponHero(player) === "titan_heavy";
-        if (action?.sprintSlide || (friction && (action?.passThrough || savageSwing))) {
+        const hookDash = action?.contactTrack === "captain_hook.atk_dash" || action?.contactTrack === "captain_hook.dash_hold";
+        if (action?.sprintSlide || hookDash || (friction && (action?.passThrough || savageSwing))) {
           if (friction) {
             const v = Math.hypot(player.vel.x, player.vel.z);
             if (v > 0) {

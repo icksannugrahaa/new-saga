@@ -182,7 +182,122 @@ test("each hero loads the default gear and can play the simulated actions", asyn
       assert.equal(part(baseParts.face).material.alphaTest, 0);
       if (id === "ice_mage") assert.equal(part("ice_staff").material[1].blending, THREE.AdditiveBlending);
       if (id === "crazy_miner") assert.equal(part("crazy_helmet").material[1].blendSrc, THREE.OneMinusDstColorFactor);
-      if (id === "captain_hook") assert.ok(part("captain_bomb").material[1].map);
+      if (id === "captain_hook") {
+        const w = duel(id);
+        const bomb = part("captain_bomb");
+        assert.ok(bomb.material[1].map);
+        const sample = (frames, buttons = 0, moveZ = 0) => {
+          for (let i = 0; i < frames; i++) {
+            stepWorld(w, { a: { seq: w.tick + 1, buttons, moveX: 0, moveZ } });
+            view.updateFromState(w.players[0], DT, true, w.arenaId);
+          }
+          return model.currentClip;
+        };
+        assert.equal(sample(12, BTN_ATTACK), "equip_bomb");
+        assert.equal(sample(8, 0, 1), "charge_move");
+        assert.equal(bomb.visible, false);
+        assert.equal(sample(1), "equip_bomb");
+        assert.equal(bomb.visible, true);
+        assert.equal(model.actions.get("equip_bomb").time, 9 * DT);
+        assert.equal(sample(1, 0, 1), "charge_move");
+        assert.equal(model.actions.get("charge_move").time, 10 * DT);
+        assert.equal(sample(14), "idle");
+        assert.equal(bomb.visible, true);
+        assert.equal(sample(1, BTN_ATTACK), "release");
+        sample(13);
+        assert.equal(bomb.visible, true);
+        sample(1);
+        assert.equal(bomb.visible, false);
+        assert.equal(w.projectiles.length, 1);
+        const { VfxManager } = await vite.ssrLoadModule("/src/game/VfxManager.ts");
+        const vfx = new VfxManager();
+        const checkFlight = (count, hasSpark) => {
+          vfx.syncProjectiles(w.projectiles);
+          assert.equal(vfx.flights.size, count);
+          for (const effect of vfx.flights.values()) {
+            const mesh = effect.root.children.find(obj => obj.isMesh && obj.geometry.index.count > 500);
+            assert.ok(mesh?.visible);
+            const [body, spark] = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            assert.equal(body.map, bomb.material[0].map);
+            assert.ok(body.map);
+            assert.equal(body.transparent, false);
+            assert.equal(body.opacity, 1);
+            assert.equal(body.depthWrite, true);
+            assert.equal(body.blending, THREE.NormalBlending);
+            if (hasSpark) {
+              assert.equal(mesh.geometry.groups.length, 2);
+              assert.equal(spark.blending, THREE.AdditiveBlending);
+              assert.equal(spark.map, bomb.material[1].map);
+            }
+            if (!w.projectiles[0].gravity) {
+              assert.ok(Math.abs(effect.root.position.y + mesh.geometry.boundingBox.min.y) < 1e-5);
+            }
+          }
+        };
+        try {
+          checkFlight(1, true);
+          sample(48);
+          checkFlight(1, true);
+          sample(15);
+          checkFlight(0);
+          assert.equal(sample(1, BTN_SKILL_A), "ready_armor");
+          assert.equal(sample(2), "skill_armor");
+          sample(3);
+          assert.equal(model.root.getObjectByName("SuperBomb"), undefined);
+          assert.equal(sample(1), "loop_armor");
+          const sounds = JSON.parse(readFileSync(new URL("sounds.json", assets)));
+          for (const action of ["captain_hook_skill_armor", "captain_hook_jump_skill_armor"]) {
+            assert.equal(sounds.actions[action][1][0], w.players[0].stateFrame);
+          }
+          const item = model.root.getObjectByName("SuperBomb");
+          assert.ok(item?.children.some(child => child.isMesh && child.material.map === bomb.material[0].map));
+          assert.equal(bomb.visible, false);
+          assert.equal(sample(8), "finish_armor");
+          assert.equal(sample(4), "loop_armor");
+          assert.equal(sample(10, 0, 1), "carry_run");
+          const carry = model.actions.get("carry_run").getClip();
+          assert.ok(carry.tracks.some(t => t.name === "Bip01 R Hand.quaternion" && model.actions.get("loop_armor").getClip().tracks.includes(t)));
+          assert.ok(carry.tracks.some(t => t.name === "Bip01 R Thigh.quaternion" && model.actions.get("run").getClip().tracks.includes(t)));
+          assert.equal(sample(62), "loop_armor");
+          assert.equal(item.parent, model.root);
+          checkFlight(0);
+          assert.equal(sample(1, BTN_ATTACK), "release");
+          sample(13);
+          assert.equal(item.parent, model.root);
+          const offset = getSkill(getHero(id).defaultSkills.armor).move.spawnProjectile.spawnOffset;
+          assert.ok(item.position.distanceTo(offset) < 1e-5);
+          sample(1);
+          assert.equal(item.parent, null);
+          assert.equal(bomb.visible, false);
+          checkFlight(1, false);
+          sample(42);
+          checkFlight(1, false);
+          sample(12);
+          checkFlight(0);
+          sample(1, BTN_SKILL_W);
+          sample(24);
+          checkFlight(5, true);
+          sample(30);
+          checkFlight(5, true);
+          sample(20);
+          checkFlight(0);
+          // A jump throw consumes the equipped armor item on the aerial marker.
+          w.players[0].skillGauges.armor = 100;
+          sample(1, BTN_SKILL_A);
+          sample(30);
+          sample(1, BTN_JUMP);
+          assert.equal(sample(5), "carry_jump");
+          assert.equal(sample(1, BTN_ATTACK), "jump_hold");
+          sample(8);
+          assert.ok(model.root.getObjectByName("SuperBomb"));
+          sample(1);
+          assert.equal(model.root.getObjectByName("SuperBomb"), undefined);
+          assert.equal(bomb.visible, false);
+          checkFlight(1, false);
+        } finally {
+          vfx.dispose();
+        }
+      }
       const runner = duel(id).players[0];
       runner.state = "RUN";
       runner.hitstopTimer = 6;
@@ -232,6 +347,19 @@ test("each hero loads the default gear and can play the simulated actions", asyn
         assert.equal(model.currentClip, clip);
         assert.ok(part(heroes.western_gunman.weapon).visible);
         assert.ok(!part(heroes[id].weapon).visible);
+
+        const slam = duel("captain_hook");
+        const victim = slam.players[1];
+        const reactions = new Set();
+        for (let t = 1; t <= 110; t++) {
+          const buttons = t === 1 ? BTN_JUMP : t === 26 ? BTN_ATTACK : 0;
+          stepWorld(slam, { a: { seq: t, buttons, moveX: 0, moveZ: 0 } });
+          view.updateFromState(victim, DT, false, slam.arenaId);
+          reactions.add(model.currentClip);
+        }
+        for (const reaction of ["bound_fr", "rebound_fr", "bound_down_fr"]) {
+          assert.ok(reactions.has(reaction), "missing Hook victim reaction " + reaction);
+        }
       }
     } finally {
       view.dispose();

@@ -1062,6 +1062,10 @@ export function weaponHero(player: Pick<PlayerState, "heroId" | "equippedGear">)
   return HERO_IDS.find(id => HEROES[id].defaultSkills.weapon === weapon) ?? player.heroId;
 }
 
+export function holdingBomb(player: Pick<PlayerState, "superBomb" | "bombTicks">): boolean {
+  return !!player.superBomb || player.bombTicks !== undefined;
+}
+
 export function getHero(id: HeroId): HeroDef {
   return HEROES[id];
 }
@@ -1092,6 +1096,10 @@ export function resolveHeroGearLoadout(
 }
 
 const skillMoves = new Map<string, AttackMoveDef>();
+// A borrowed Super Bomb uses Hook's throw animations even without his weapon.
+for (const move of [HEROES.captain_hook.holdAttack, HEROES.captain_hook.bombThrowAir!]) {
+  skillMoves.set(move.id, move);
+}
 for (const skill of Object.values(SKILLS)) {
   skillMoves.set(skill.move.id, skill.move);
   for (const phase of [skill.airMove, skill.downMove, skill.followMove, skill.rollMove, skill.standMove]) {

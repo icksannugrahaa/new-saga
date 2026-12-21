@@ -113,7 +113,7 @@ export function clientConfig(rs, clips, castEffects, shared) {
         downPush: a.enable_down_attack ? a.down_state_push_power_rate : undefined,
         downBlow: a.enable_down_attack ? a.down_state_blow_power_rate : undefined,
         mineDelay: a.mine_trace_delay, refresh: a.collision_list_refresh_time,
-        blastMs: a.throw_explosion_duration, returnMs: a.return_duration,
+        blastMs: a.throw_explosion_duration, jumpAngle: a.jump_floating_angle, returnMs: a.return_duration,
         lift: a.float_power / 100 || undefined, collisionMs: a.collision_delay,
         // ioWeapon::GetBoundBlowPower applies the air blow constant to the bound damage.
         rebound: a.bound_blow_jump_power && a.bound_blow_jump_power *
