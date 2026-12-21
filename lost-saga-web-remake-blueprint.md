@@ -17,7 +17,7 @@ Dokumen ini adalah panduan arsitektur hidup untuk **San Saga**, sebuah **Web 3D 
 
 Saat menindaklanjuti laporan, gunakan kode skenario dan ID kelas untuk mencocokkan perilaku dengan konfigurasi client. Pertahankan penilaian dan catatan pemain. Catat perubahan, bukti pengujian dan status **Siap diuji** di kolom ungu. Pemain mengonfirmasi **Sesuai** setelah mencoba ulang. Untuk hero baru, tambahkan lembar uji serta tautannya di **Ringkasan** dan **Katalog** tanpa menghapus riwayat.
 
-Port web saat ini mendukung delapan hero dasar, 28 skill aktif dan empat pasif. Empat arena yang tersedia adalah Colosseum, Cube Agora, Wild West Gold Mine dan Sky Citadel. Paket lokal memuat 304 klip animasi, 36 bagian model karakter dan 33 tekstur karakter. Web memakai model cadangan `.glb` jika paket lokal tidak tersedia.
+Roster web berisi 28 hero dengan 105 skill aktif dan tujuh pasif dari gear bawaan. Tabel di bawah merangkum delapan hero awal. Lihat juga [panduan uji 20 hero tambahan](./panduan-uji-20-hero.md). Empat arena yang tersedia adalah Colosseum, Cube Agora, Wild West Gold Mine dan Sky Citadel. Manifest lokal menghubungkan 4.913 entri animasi ke 935 file `.ani` unik dan mencantumkan 130 bagian model. Web memakai model cadangan `.glb` jika paket lokal tidak tersedia.
 
 ### 1.1 Gear dan cara bermain
 
@@ -65,13 +65,24 @@ Angka dalam kurung menunjukkan biaya dalam unit gauge client. Pemulihan dasar sa
 
 ### 1.2 Sumber, reproduksi dan batas penyesuaian
 
-`scripts/import-ls-catalog.mjs` mempertahankan identitas item dan skill server lewat `sp2_item.ini` dan `ls_skill.ini`. Katalog server memuat 1.034 baris termasuk varian. Hanya delapan set dasar yang aktif dalam gameplay. Nama hero dan kunci loadout web dipertahankan agar pilihan tersimpan tetap terbaca.
+`scripts/import-ls-catalog.mjs` mempertahankan identitas item dan skill server lewat `sp2_item.ini` dan `ls_skill.ini`. Katalog server memuat 1.034 baris termasuk varian. Roster memakai 28 set gear bawaan. Nama hero dan kunci loadout web dipertahankan agar pilihan tersimpan tetap terbaca.
 
-`scripts/origin-combat.mjs` membaca `config/sp2_char.ini`, `config/sp2_attack_attribute.ini` dan berkas item, skill, attack serta buff untuk kelas 001, 004, 006, 007, 015, 016, 017 dan 019 dari `Shipping/rs.iop`. Jika nilainya berbeda, simulasi memakai konfigurasi client. Fire Resist memerlukan 30/30 unit di client dan 28/30 di katalog server. Gauge tidak mendapat bonus langsung dari hit atau block.
+`scripts/origin-combat.mjs` membaca `config/sp2_char.ini`, `config/sp2_attack_attribute.ini` dan berkas item, skill, attack serta buff untuk 28 kelas dari `Shipping/rs.iop`. Jika nilainya berbeda, simulasi memakai konfigurasi client. Fire Resist memerlukan 30/30 unit di client dan 28/30 di katalog server. Gauge tidak mendapat bonus langsung dari hit atau block.
 
-`scripts/import-origin-timings.mjs` menghasilkan `packages/shared/src/data/catalog/lsAttackCues.ts` dari 117 aksi dan 127 atribut serangan. Waktu persiapan dihitung terpisah dari kecepatan animasi. Simulasi memakai penanda `fire_s`, `fire_e`, `fire_sliding`, `tracking_e` dan `key_reserve`. Pada 60 Hz, Triple Bash di darat memiliki dua dorongan pada frame 19 dan 52 serta tiga kontak pada frame 19, 34 dan 55. Saat pukulan jarak dekat mengenai lawan, hitstop memperlambat aksi menjadi setengah kecepatan selama sekitar 100 ms. Proyektil yang mengenai sasaran tidak memperlambat penembak.
+`scripts/import-origin-timings.mjs` menghasilkan `packages/shared/src/data/catalog/lsAttackCues.ts` dari 381 aksi dan 340 atribut serangan. Waktu persiapan dihitung terpisah dari kecepatan animasi. Simulasi memakai penanda `fire_s`, `fire_e`, `fire_sliding`, `tracking_e` dan `key_reserve`. Pada 60 Hz, Triple Bash di darat memiliki dua dorongan pada frame 19 dan 52 serta tiga kontak pada frame 19, 34 dan 55. Saat pukulan jarak dekat mengenai lawan, hitstop memperlambat aksi menjadi setengah kecepatan selama sekitar 100 ms. Proyektil yang mengenai sasaran tidak memperlambat penembak.
 
-`apps/web/scripts/bake-contacts.mjs` membaca transformasi tulang dan kotak benturan dari data `.cms` versi 5500 untuk 91 aksi. Hasilnya ada di `lsContactBoxes.ts`. Simulasi menguji posisi senjata, tangan atau kaki saat ayunan berlangsung. Tombol `F3` menampilkan kotak yang dipakai simulasi. Efek benturan memakai titik pada kotak yang paling dekat dengan pusat tubuh lawan. Arah serangan menentukan animasi reaksi dari depan atau belakang.
+`apps/web/scripts/bake-contacts.mjs` membaca transformasi tulang dan kotak benturan dari data `.cms` versi 5500 untuk 221 aksi. Hasilnya ada di `lsContactBoxes.ts`. Simulasi menguji posisi senjata, tangan atau kaki saat ayunan berlangsung. Tombol `F3` menampilkan kotak yang dipakai simulasi. Efek benturan memakai titik pada kotak yang paling dekat dengan pusat tubuh lawan. Arah serangan menentukan animasi reaksi dari depan atau belakang.
+
+#### Gerak dan animasi 28 hero
+
+- **Percepatan.** Lari, sprint biasa dan skill yang bisa diarahkan di tanah memakai `move_accel_speed` sebesar 25 m/s². Saat berbelok, arah berubah terpisah dari besar kecepatan. Untuk setiap langkah, jarak dihitung dari rata-rata kecepatan awal dan akhir. Saat pemain melepas arah dari lari biasa, kecepatan turun sesuai gesekan arena, 15 m/s² pada konfigurasi lokal. Roll dan dash yang langsung menyerang tetap memakai aturan senjata.
+- **Tempo langkah.** Mengikuti `ioBaseChar::GetRunDashAniRate`, tempo dihitung dari batas kecepatan gerak saat itu dibagi kecepatan rata-rata menurut `ioStatAttribute::GetAverageMoveSpeed`. Batas tiap hero masih berasal dari profil web. Jika paket lokal belum memuat `MOVE_SPEED_UP.change_width`, importer memakai nilai bawaan 0,5 dari kode client. Ini menghasilkan acuan 3,75 m/s.
+- **Gerak tubuh dan kontak.** Renderer dan pembuat kotak benturan memakai translasi lokal `Bip01` dari klip yang sama, dengan skala tulang dari `human_man.skl` dan `normal.skl`. Gerakan ini relatif terhadap posisi pemain di arena. Pada Nuclear Punch udara, simulasi mengatur arah geser dan membatasi tambahan tinggi dari klip. Saat berganti hero, web juga membatasi tinggi awal klip masuk.
+- **Waktu.** Saat hitstop, animasi bebas dan transisi melambat sesuai `stopSpeed`. Animasi serangan yang mengikuti frame simulasi hanya diperlambat sekali. Saat online, posisi, arah, gear dan pose lawan diambil dari waktu tampilan yang sama. Pergantian hero berlaku saat tampilan mencapai snapshot pergantian.
+
+Tes di [hero-roster.test.mjs](./apps/web/tests/hero-roster.test.mjs) membandingkan posisi tulang utama pada setiap keyframe dengan aset di repositori, memeriksa pose serangan pertama di Three.js, lalu mencoba 19 skenario per hero. Tes [arena-play.test.ts](./packages/shared/src/sim/__tests__/arena-play.test.ts) memeriksa kecepatan, jarak, dan perubahan arah tanpa memerlukan aset.
+
+#### Menjalankan ulang impor
 
 Repositori menyertakan aset di `apps/web/public/assets/` dan berkas TypeScript di `packages/shared/src/data/catalog/`. Perintah `pnpm dev:web`, `pnpm test` dan `pnpm build` dapat dijalankan tanpa mengekstrak ulang `origin/LS.rar`. Langkah impor berikut hanya diperlukan untuk memperbarui data dari sumber client.
 
@@ -137,7 +148,7 @@ Gunakan variabel lingkungan `ZIG` untuk menunjuk executable lain. Setelah mengub
 
 ### 1.3 Mekanik arena
 
-**Pergantian hero.** Pilih hero awal di menu. Profil lama mempertahankan urutan pilihan dan mendapat slot tambahan sampai kedelapan hero tersedia. Gunakan angka `1`–`8` atau klik slot di HUD. `Tab` memilih hero berikutnya. HP, gear, dan gauge disimpan per hero. Cooldown pergantian tetap 500 ms. Ganti hero tidak memberi hit gratis.
+**Pergantian hero.** Pilih hero awal di menu. Profil lama mempertahankan urutan pilihan dan mendapat slot tambahan sampai semua 28 hero tersedia. Gunakan `Page Up` atau `Page Down` untuk berpindah halaman. Tekan angka `1`–`8` atau klik slot di HUD pada halaman aktif. `Tab` memilih hero berikutnya. HP, gear, dan gauge disimpan per hero. Cooldown pergantian tetap 500 ms. Ganti hero tidak memberi hit gratis.
 
 **KO dan respawn.** Saat hero KO, tim lawan langsung mendapat skor meskipun semua hero cadangan masih sehat. Jika satu hit hanya melepaskan gear, skor tetap. Hero yang respawn kembali dengan HP, guard, gear bawaan, dan gauge penuh. Kamu bisa pindah hero lalu memilihnya lagi. HP dan gear hero cadangan tetap tersimpan.
 
@@ -148,13 +159,13 @@ Gunakan variabel lingkungan `ZIG` untuk menunjuk executable lain. Setelah mengub
 
 **Gear jatuh.** Saat gear menyerap hit fatal, target tetap menerima reaksi dari jenis serangan tersebut. Pukulan ringan, stun dan lontaran mempertahankan efek masing-masing. Saat indikator muncul, diam lalu tekan `A` (klasik) atau `K` / `Space` (modern). Pada preset klasik, `Space` juga bisa dipakai sambil berjalan. Klik indikator untuk mengambil atau menukar item. Arah + lompat tetap melompat. Alur mengikuti `ioPlayStage.cpp` dan `ioBaseChar.cpp`. Simulasi memilih item terdekat dalam jangkauan, mengembalikan gear lama ke arena dan mempertahankan gauge masing-masing. Model memainkan `public_pickup.ani` selama 34 frame. Serangan mengikuti senjata yang dipakai. Tanpa senjata, tiga pukulan, serangan dash serta serangan lompat berasal dari bagian `character1` pada `sp2_char.ini` dan grup atribut 000.
 
-**Sandbox.** Buka **Training Dummy → Hero** untuk memilih satu dari delapan hero. Ganti hero dummy kapan saja tanpa mengubah HP atau hero pemain. Pilihan hero dan perilaku dummy tetap berlaku setelah reset atau ganti map selama sesi yang sama.
+**Sandbox.** Buka **Training Dummy → Hero** untuk memilih satu dari 28 hero. Ganti hero dummy kapan saja tanpa mengubah HP atau hero pemain. Pilihan hero dan perilaku dummy tetap berlaku setelah reset atau ganti map selama sesi yang sama.
 
 Aktifkan **Unlimited Skills** untuk mengisi gauge semua hero pemain dan menghentikan konsumsi gauge. Skill tetap mengikuti durasi animasi, status karakter, dan syarat gear. Skill pasif tetap mengikuti syarat masing-masing. Ganti map dari panel latihan untuk memulai ulang duel dengan pengaturan dummy dan Unlimited Skills yang sama. Opsi ini tidak berlaku bagi dummy, Fight, Prisoner, atau room online.
 
 **Urutan serangan.** Sesuai `ioAttackAttribute.cpp`, `_pre_delay` mengatur persiapan dan `_delay` mengatur pemulihan. Mulai penanda `key_reserve`, ketukan `D` berikutnya disimpan sampai ayunan selesai. Tanpa ketukan lanjutan, karakter memainkan animasi kembali ke posisi siap jika tersedia. Tabel menunjukkan frame pertama `fire_s` sejak aksi dasar dimulai pada 60 Hz. Untuk tembakan, angka ini menandai peluncuran proyektil. Waktu untuk membedakan ketukan dari tahan tombol dan waktu terbang proyektil dihitung terpisah.
 
-| Hero | Gerak biasa (m/s) | Ketuk ganda (m/s) | Frame pertama D aktif | Pilihan saat menyerang |
+| Hero | Batas lari (m/s) | Ketuk ganda (m/s) | Frame pertama D aktif | Pilihan saat menyerang |
 | --- | --- | --- | --- | --- |
 | Iron Knight | 5,4 | Lari 7,13 | 12 | Sambung tusukan yang kena dengan lompat atau lari setelah 6 frame pemulihan |
 | Shadow Ranger | 5,7 | 20 saat awal roll, kemudian melambat | 13 | Guling setelah 8 frame pemulihan tembakan charge |
