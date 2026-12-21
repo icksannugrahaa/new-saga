@@ -53,6 +53,8 @@ Buka **Controls** untuk melihat tombol yang aktif. Untuk mengatur tombol sendiri
 
 ## Pengembangan
 
+Ikuti [panduan commit untuk kontributor dan agent](AGENTS.md). GitHub Actions memeriksa format judul commit pada push dan pull request.
+
 Proyek ini memakai pnpm workspaces dan Turborepo. Browser dan server pertandingan menjalankan simulasi pertarungan yang sama pada 60 Hz.
 
 | Direktori | Isi |
