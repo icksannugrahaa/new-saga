@@ -45,11 +45,7 @@ import { NetClient } from "./NetClient";
 import { ArenaRenderer } from "./Renderer";
 import { SfxManager } from "./SfxManager";
 import { VfxManager } from "./VfxManager";
-
-type RemoteSnapSample = {
-  timeMs: number;
-  players: Map<string, { pos: THREE.Vector3; yaw: number }>;
-};
+import { sampleRemotePose, type RemoteSnapSample } from "./remotePose";
 
 export class GameApp {
   private renderer: ArenaRenderer;
@@ -586,17 +582,11 @@ export class GameApp {
   private reconcileSnapshot(snap: SnapshotPayload): void {
     if (!this.world) return;
 
-    // Store sample for remote entity interpolation
-    const samplePlayers = new Map<string, { pos: THREE.Vector3; yaw: number }>();
-    for (const p of snap.players) {
-      samplePlayers.set(p.id, {
-        pos: new THREE.Vector3(p.pos.x, p.pos.y, p.pos.z),
-        yaw: p.facing,
-      });
-    }
+    // worldFromSnapshot clones player state before prediction. Retain the
+    // unmodified server samples here for delayed playback.
     this.remoteHistory.push({
       timeMs: performance.now(),
-      players: samplePlayers,
+      players: new Map(snap.players.map(p => [p.id, p])),
     });
     if (this.remoteHistory.length > 30) {
       this.remoteHistory.shift();
@@ -660,45 +650,6 @@ export class GameApp {
     }
 
     this.world = reconciled;
-  }
-
-  private sampleRemoteTransform(
-    playerId: string,
-    fallback: PlayerState
-  ): { pos: THREE.Vector3; yaw: number } | null {
-    if (this.remoteHistory.length < 2) return null;
-    const renderTime = performance.now() - SNAPSHOT_INTERP_DELAY_MS;
-
-    let a: RemoteSnapSample = this.remoteHistory[0];
-    let b: RemoteSnapSample = this.remoteHistory[this.remoteHistory.length - 1];
-
-    for (let i = 0; i < this.remoteHistory.length - 1; i++) {
-      if (
-        this.remoteHistory[i].timeMs <= renderTime &&
-        this.remoteHistory[i + 1].timeMs >= renderTime
-      ) {
-        a = this.remoteHistory[i];
-        b = this.remoteHistory[i + 1];
-        break;
-      }
-    }
-
-    const pa = a.players.get(playerId);
-    const pb = b.players.get(playerId);
-    if (!pa || !pb) return null;
-
-    const span = Math.max(1, b.timeMs - a.timeMs);
-    const t = Math.max(0, Math.min(1, (renderTime - a.timeMs) / span));
-    const pos = pa.pos.clone().lerp(pb.pos, t);
-
-    // Shortest-arc yaw lerp
-    let diff = pb.yaw - pa.yaw;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    const yaw = pa.yaw + diff * t;
-
-    void fallback;
-    return { pos, yaw };
   }
 
   private rebuildEntityViews(): void {
@@ -1173,32 +1124,15 @@ export class GameApp {
       const aliveIds = new Set<string>();
       const fighters: THREE.Vector3[] = [];
 
+      const renderTime = performance.now() - SNAPSHOT_INTERP_DELAY_MS;
       for (const p of this.world.players) {
         aliveIds.add(p.id);
-        if (this.mode !== "title") this.sfx.syncAction(p);
-        const view = this.ensureEntityView(p);
         const isLocal = p.id === this.localPlayerId;
-
-        if (this.mode === "online" && !isLocal) {
-          const interp = this.sampleRemoteTransform(p.id, p);
-          view.updateFromState(
-            p,
-            frameDt,
-            false,
-            interp?.pos,
-            interp?.yaw,
-            this.world.arenaId
-          );
-        } else {
-          view.updateFromState(
-            p,
-            frameDt,
-            isLocal,
-            undefined,
-            undefined,
-            this.world.arenaId
-          );
-        }
+        const pose = this.mode === "online" && !isLocal
+          ? sampleRemotePose(this.remoteHistory, p.id, renderTime) ?? p : p;
+        if (this.mode !== "title") this.sfx.syncAction(pose);
+        const view = this.ensureEntityView(pose);
+        view.updateFromState(pose, frameDt, isLocal, this.world.arenaId);
         if (view.group.visible && view.group.position.y >= -0.25) {
           fighters.push(view.group.position);
         }

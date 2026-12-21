@@ -22,8 +22,8 @@ export function bakeContacts(root, manifest, bindings) {
   return (hero, key, ani, move) => {
     const starts = ani.events.filter(e => e.type === "fire_s" && e.subInfo);
     if (!starts.length) return;
-    const skill = key.includes("skill_") && !(hero === "wild_boxer" && key === "jump_skill_weapon");
-    const clip = buildThreeAnimationClip(ani, key, options, rig.linkOffsetRates, !skill, rig.restPositions);
+    const file = manifest.clips[hero === "human" ? "iron_knight" : hero][key];
+    const clip = buildThreeAnimationClip(ani, key, options, rig, file);
     const action = mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1);
     action.clampWhenFinished = true;
     action.play();

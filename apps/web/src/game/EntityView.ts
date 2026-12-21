@@ -3,6 +3,7 @@ import {
   activeFlight,
   CHARGE_PROFILE,
   LS_COMMON,
+  locomotionRate,
   LS_HEROES,
   PICKUP_FRAMES,
   weaponHero,
@@ -646,8 +647,6 @@ export class EntityView {
     player: PlayerState,
     dt: number,
     isLocal: boolean,
-    interpPos?: THREE.Vector3,
-    interpYaw?: number,
     arenaId = "sky_platform"
   ): void {
     this.animTime += dt;
@@ -671,10 +670,8 @@ export class EntityView {
       this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
     }
 
-    const px = interpPos ? interpPos.x : player.pos.x;
-    const py = interpPos ? interpPos.y : player.pos.y;
-    const pz = interpPos ? interpPos.z : player.pos.z;
-    const yaw = interpYaw ?? player.facing;
+    const { x: px, y: py, z: pz } = player.pos;
+    const yaw = player.facing;
 
     this.group.position.set(px, py, pz);
     this.group.rotation.y = yaw;
@@ -787,12 +784,12 @@ export class EntityView {
           action.setEffectiveWeight(weight);
         }
       }
-      if (loop && (phase.clip === "run" || phase.clip === "dash")) {
-        const speed = Math.hypot(player.vel.x, player.vel.z);
-        const cadence = Math.max(0.85, Math.min(1.65, speed / (phase.clip === "run" ? 4.4 : 8.5)));
-        model.actions.get(clip)?.setEffectiveTimeScale(cadence);
+      if (loop && (player.state === "RUN" || player.state === "SPRINT")) {
+        action?.setEffectiveTimeScale(locomotionRate(player));
       }
-      model.update(player.hitstopTimer > 0 ? 0 : dt);
+      // Paused attacks already follow stateFrame. The mixer clock drives
+      // free-running loops, non-sampled clips and cross-fades.
+      model.update(dt * (player.hitstopTimer > 0 ? LS_COMMON.stopSpeed : 1));
       const aiming = player.state === "HOLD_CHARGE";
       const effect = aiming ? (player.spellTarget ? "gather:" : "draw:") + weaponHero(player) : player.activeMoveId;
       this.originHero?.effects.sync(effect, player.stateFrame, aiming, action?.getClip());

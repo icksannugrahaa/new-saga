@@ -5,7 +5,7 @@ import { createServer } from "vite";
 import * as THREE from "three";
 import {
   BTN_ATTACK, BTN_DASH, BTN_GUARD, BTN_JUMP, BTN_SKILL_W, BTN_SKILL_A, BTN_SKILL_H, BTN_SKILL_T,
-  GEAR_SLOTS, HERO_IDS, LS_HEROES, createInitialWorld, getHero, getSkill, parseAni, stepWorld,
+  GEAR_SLOTS, HERO_IDS, LS_HEROES, LS_COMMON, DT, locomotionRate, createInitialWorld, getHero, getSkill, parseAni, parseSkl, stepWorld,
 } from "@san-saga/shared";
 import { LS_MOVES } from "../../../packages/shared/dist/data/catalog/lsAttackCues.js";
 
@@ -73,6 +73,10 @@ function checkMotion(view, id, name, inputs) {
     stepWorld(world, { a: { seq: tick + 1, moveX: name === "run" && tick < 28 ? 1 : 0, moveZ: 0, buttons } });
     const phase = view.resolveAnimClip(p);
     assert.ok(view.originHero.actions.has(phase.clip), label + " missing " + phase.clip);
+    view.updateFromState(p, DT, true, world.arenaId);
+    assert.equal(view.originHero.currentClip, phase.clip, label + " at tick " + tick);
+    const root = view.originHero.mixer.getRoot();
+    assert.ok(Number.isFinite(root.position.lengthSq()) && Number.isFinite(root.quaternion.lengthSq()), label);
     played.add(phase.clip);
     if (p.activeSkillSlot === name) cast = true;
     if (world.events.some(event => event.type === "hit")) hit = true;
@@ -94,8 +98,57 @@ function checkMotion(view, id, name, inputs) {
   }
 }
 
+// Check the actual Three.js tracks against the source, independently of the
+// contact baker. Many heroes share the same animation file.
+function rootMotionCheck({ skeleton, linkedSkeleton }) {
+  const rest = file => {
+    const b = readFileSync(new URL("skeletons/" + file, assets));
+    return parseSkl(b.buffer, b.byteOffset, b.length).bipeds.find(bone => bone.name === "Bip01").localPos;
+  };
+  const base = rest(skeleton);
+  const ratio = Math.hypot(...base) / Math.hypot(...rest(linkedSkeleton));
+  const frames = new Map();
+  return (model, id, clips) => {
+    for (const [key, file] of Object.entries(clips)) {
+      if (!frames.has(file)) {
+        const b = readFileSync(new URL("animations/" + file, assets));
+        const ani = parseAni(b.buffer, b.byteOffset, b.length);
+        frames.set(file, ani.tracks.find(t => t.bipedName === "Bip01").keyFrames);
+      }
+      const source = frames.get(file);
+      const action = model.actions.get(key);
+      const track = action.getClip().tracks.find(t => t.name === "Bip01.position");
+      const label = id + "." + key;
+      assert.equal(track.times.length, source.length, label);
+      const slide = file === "boxer_sd_jump_action.ani";
+      const limitLift = slide || file === "public_change_pose.ani";
+      for (const [i, { timeMs, trans }] of source.entries()) {
+        const x = slide ? base[0] : trans[0] * ratio;
+        const y = limitLift ? Math.min(95, trans[1] * ratio) : trans[1] * ratio;
+        const z = slide ? base[2] : trans[2] * ratio;
+        assert.ok(Math.abs(track.times[i] - timeMs / 1000) < 1e-5, label);
+        assert.ok(Math.hypot(track.values[i*3] - x * 0.0135,
+          track.values[i*3+1] - y * 0.0135, track.values[i*3+2] + z * 0.0135) < 1e-5, label);
+      }
+      if (key !== "atk_1") continue;
+      model.playClip(key, false, true);
+      const mid = Math.floor(source.length / 2);
+      action.paused = true;
+      action.time = track.times[mid];
+      model.update(0.1);
+      const expected = new THREE.Vector3().fromArray(track.values, mid * 3);
+      const bone = model.root.getObjectByName("Bip01");
+      assert.ok(bone.position.distanceTo(expected) < 1e-5, label + " mixer pose");
+      model.playClip("idle");
+      model.update(0.11);
+    }
+  };
+}
+
 test("each hero loads the default gear and can play the simulated actions", async t => {
-  const { clips, heroes, baseParts } = JSON.parse(readFileSync(manifest));
+  const pack = JSON.parse(readFileSync(manifest));
+  const { clips, heroes, baseParts } = pack;
+  const checkRootMotion = rootMotionCheck(pack);
   const vite = await createServer({
     configFile: false, server: { middlewareMode: true, hmr: false, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] },
@@ -104,12 +157,15 @@ test("each hero loads the default gear and can play the simulated actions", asyn
   t.mock.method(globalThis, "fetch", async path =>
     new Response(readFileSync(new URL("../public" + path, import.meta.url))));
   const { EntityView } = await vite.ssrLoadModule("/src/game/EntityView.ts");
-  const { loadOriginCharacter } = await vite.ssrLoadModule("/src/game/OriginHeroLoader.ts");
   for (const id of HERO_IDS) {
-    const model = await loadOriginCharacter(id);
-    assert.ok(model, id);
+    const view = new EntityView(id, 0);
     try {
+      // All local fetches resolve synchronously in the mock above.
+      await new Promise(resolve => setImmediate(resolve));
+      const model = view.originHero;
+      assert.ok(model, id);
       assert.equal(model.actions.size, Object.keys(clips[id]).length, id);
+      checkRootMotion(model, id, clips[id]);
       assert.notEqual(clips[id].jump, "public_super_jump_ready.ani", id);
       model.syncEquippedGear(id, getHero(id).defaultSkills);
       const part = name => model.root.getObjectByName("Part_" + name);
@@ -127,8 +183,16 @@ test("each hero loads the default gear and can play the simulated actions", asyn
       if (id === "ice_mage") assert.equal(part("ice_staff").material[1].blending, THREE.AdditiveBlending);
       if (id === "crazy_miner") assert.equal(part("crazy_helmet").material[1].blendSrc, THREE.OneMinusDstColorFactor);
       if (id === "captain_hook") assert.ok(part("captain_bomb").material[1].map);
-      const view = Object.create(EntityView.prototype);
-      view.originHero = model;
+      const runner = duel(id).players[0];
+      runner.state = "RUN";
+      runner.hitstopTimer = 6;
+      view.updateFromState(runner, 0.04, true);
+      const run = model.actions.get("run");
+      assert.ok(Math.abs(run.time - 0.04 * locomotionRate(runner) * LS_COMMON.stopSpeed) < 1e-6, id);
+      assert.ok(Math.abs(run.getEffectiveWeight() - 0.2) < 1e-5, id + " fade during hitstop");
+      runner.state = "IDLE";
+      runner.hitstopTimer = 0;
+      view.updateFromState(runner, 0.11, true);
       for (const [name, inputs] of Object.entries(scenarios)) checkMotion(view, id, name, inputs);
       if (["cyber_medic", "space_trooper", "justice_defender"].includes(id) && clips[id].fly_delay) {
         const w = duel(id);
@@ -170,7 +234,7 @@ test("each hero loads the default gear and can play the simulated actions", asyn
         assert.ok(!part(heroes[id].weapon).visible);
       }
     } finally {
-      model.dispose();
+      view.dispose();
     }
   }
 });

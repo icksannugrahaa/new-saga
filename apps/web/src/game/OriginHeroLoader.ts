@@ -458,13 +458,7 @@ export async function loadOriginCharacter(
     const key = fileName + "/" + clipKey;
     let clip = clipCache.get(key);
     if (!clip) {
-      // Skills include local jumps and turns on Bip01. Locomotion alone needs
-      // a pinned root because the simulation already moves the character.
-      const authoredRoot = clipKey.startsWith("impact_") ||
-        (fileName !== "boxer_sd_jump_action.ani" && /(?:^|_)(?:skill|ready|loop|finish)_(?:weapon|armor|helm|trinket)$/.test(clipKey));
-      clip = buildThreeAnimationClip(
-        ani, clipKey, ORIGIN_CHAR_OPTS, builtSkel.linkOffsetRates, !authoredRoot, builtSkel.restPositions
-      );
+      clip = buildThreeAnimationClip(ani, clipKey, ORIGIN_CHAR_OPTS, builtSkel, fileName);
       clipCache.set(key, clip);
     }
     actions.set(clipKey.toLowerCase(), mixer.clipAction(clip));
@@ -506,7 +500,12 @@ export async function loadOriginCharacter(
         prev.stopFading();
         prev.enabled = true;
         prev.setEffectiveWeight(1);
-        next.crossFadeFrom(prev, loop ? 0.055 : 0.035, false);
+        // Match SetLoopAni / SetActionAni for locomotion and weapon attacks.
+        const fade = /(?:^|_)return_/.test(key) ? 0 :
+          /(?:^|_)(?:idle|run|dash|atk_dash)$/.test(key) ? 0.1 :
+          /(?:^|_)atk_\d+$/.test(key) ? 0.03 : loop ? 0.055 : 0.035;
+        if (fade) next.crossFadeFrom(prev, fade, false);
+        else prev.stop();
       }
       next.play();
       this.currentClip = key;

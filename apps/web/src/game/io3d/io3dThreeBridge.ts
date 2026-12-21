@@ -21,7 +21,7 @@ export type BuiltIo3dSkeleton = {
   skeleton: THREE.Skeleton;
   boneByName: Map<string, THREE.Bone>;
   linkOffsetRates: Map<string, number>;
-  restPositions: Map<string, [number, number, number]>;
+  rootRest?: readonly number[];
 };
 
 const DEFAULT_SCALE = 0.01;
@@ -191,15 +191,6 @@ export function buildThreeSkeleton(
     flipZ
   );
 
-  const restPositions = new Map<string, [number, number, number]>();
-  for (const biped of skl.bipeds) {
-    restPositions.set(biped.name, [
-      biped.localPos[0],
-      biped.localPos[1],
-      biped.localPos[2],
-    ]);
-  }
-
   const linkOffsetRates = new Map<string, number>();
   let boneInverses: THREE.Matrix4[];
 
@@ -254,7 +245,7 @@ export function buildThreeSkeleton(
     skeleton,
     boneByName,
     linkOffsetRates,
-    restPositions,
+    rootRest: skl.bipeds.find(b => b.name === "Bip01")?.localPos,
   };
 }
 
@@ -380,16 +371,15 @@ export function buildThreeMesh(
 
 /**
  * Builds a Three.js `AnimationClip` from a parsed `.ani` animation.
- * Applies `linkOffsetRates` (`ioBiped.h:64`) and optionally pins `Bip01` X/Z root motion
- * so characters never drift away from their physics capsule/shadow.
+ * ioBiped applies the link ratio to every animated bone, including Bip01.
+ * Its translation is local to the fighter, separate from physics in world space.
  */
 export function buildThreeAnimationClip(
   ani: IoAnimationData,
   name = "io3d_clip",
   opts?: Io3dConvertOptions,
-  linkOffsetRates?: Map<string, number>,
-  pinRootXZ = false,
-  restPositions?: Map<string, [number, number, number]>
+  rig?: BuiltIo3dSkeleton,
+  fileName?: string
 ): THREE.AnimationClip {
   const { scale, flipZ } = resolveOptions(opts);
   const keyframeTracks: THREE.KeyframeTrack[] = [];
@@ -400,22 +390,23 @@ export function buildThreeAnimationClip(
     const times = new Float32Array(track.keyFrames.length);
     const positions = new Float32Array(track.keyFrames.length * 3);
     const quaternions = new Float32Array(track.keyFrames.length * 4);
-    const linkRate = linkOffsetRates?.get(track.bipedName) ?? 1.0;
-    const isRoot = pinRootXZ && track.bipedName === "Bip01";
-    const restPos = isRoot ? restPositions?.get("Bip01") : undefined;
-
+    const linkRate = rig?.linkOffsetRates.get(track.bipedName) ?? 1.0;
+    // The physics controller supplies Nuclear Punch's directed slide and
+    // launch. Swap-in also skips the long drop in the original spawn clip.
+    const root = track.bipedName === "Bip01";
+    const slide = root && fileName === "boxer_sd_jump_action.ani" ? rig?.rootRest : undefined;
+    const limitLift = slide || (root && fileName === "public_change_pose.ani");
     for (let i = 0; i < track.keyFrames.length; i++) {
       const kf = track.keyFrames[i];
       times[i] = kf.timeMs / 1000;
 
-      const rawX = isRoot ? (restPos ? restPos[0] : 0) : kf.trans[0] * linkRate;
-      const maxRootY = restPos ? Math.max(95, restPos[1] * 1.28) : 95;
-      const rawY = isRoot
-        ? Math.max(5, Math.min(maxRootY, kf.trans[1] * linkRate))
-        : kf.trans[1] * linkRate;
-      const rawZ = isRoot ? (restPos ? restPos[2] : 0) : kf.trans[2] * linkRate;
-
-      const [px, py, pz] = convertPos(rawX, rawY, rawZ, scale, flipZ);
+      const height = kf.trans[1] * linkRate;
+      const [px, py, pz] = convertPos(
+        slide?.[0] ?? kf.trans[0] * linkRate,
+        limitLift ? Math.min(95, height) : height,
+        slide?.[2] ?? kf.trans[2] * linkRate,
+        scale, flipZ
+      );
       positions[i * 3] = px;
       positions[i * 3 + 1] = py;
       positions[i * 3 + 2] = pz;
