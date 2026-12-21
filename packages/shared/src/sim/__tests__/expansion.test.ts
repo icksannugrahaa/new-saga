@@ -54,10 +54,11 @@ describe("Additional client weapons and gear", () => {
       const connected = [1.3, 1.8, 3, 4.5].some(range => {
         const world = duel(id, range);
         let hits = run(world, button === BTN_ATTACK ? 25 : 1, button);
-        if (id === "captain_hook" && button === BTN_ATTACK) {
+        if (id === "captain_hook" && (button === BTN_ATTACK || button === BTN_SKILL_A)) {
           run(world, 25);
           expect(world.nextProjectileId).toBe(1);
-          expect(world.players[0].bombTicks).toBeGreaterThan(0);
+          if (button === BTN_SKILL_A) expect(world.players[0].superBomb).toBe(true);
+          else expect(world.players[0].bombTicks).toBeGreaterThan(0);
           run(world, 1, BTN_ATTACK);
         }
         hits += run(world, 400);

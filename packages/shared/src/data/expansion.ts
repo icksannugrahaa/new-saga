@@ -49,9 +49,9 @@ const ward = (duration: number, radius = 0): SkillDef["buff"] => ({ kind: "ward"
 // The client also triggers effects via buff scripts and summoned objects.
 // Model these independently of the ANI weapon contacts.
 export const rules = {
-  BombShower: { name: "Bomb Shower", description: "Throw a spread of bombs." },
-  SUPERBOMB: { name: "Super Bomb", description: "Throw a large explosive." },
-  HowlTerror: { name: "Terror Howl", description: "Frighten nearby enemies.", radius: 1.85, stun: ticks(B["002_Terror_Stun"].duration) },
+  BombShower: { name: "Bomb Shower", description: "Scatter five bombs around you." },
+  SUPERBOMB: { name: "Super Bomb", description: "Equip a Super Bomb. Attack to throw it on the ground or in the air." },
+  HowlTerror: { name: "Terror Howl", description: "Frighten nearby enemies.", radius: LS_GEAR.HowlTerror.radius, stun: ticks(B["002_Terror_Stun"].duration) },
   ParrotSong: { name: "Parrot Song", description: "Increase your movement speed.", buff: { kind: "parrot", duration: 360, radius: 0 } },
   TripleShot: { name: "Triple Shot", description: "Fire three shots in succession." },
   QuickShot: { name: "Quick Shot", description: "Draw fast and stagger an enemy." },
@@ -133,7 +133,7 @@ export const rules = {
 
 function attack(id: ExpansionId, key: string, nextComboId?: string, source?: keyof typeof rules): AttackMoveDef {
   const raw = LS_MOVES[(id + "." + key) as keyof typeof LS_MOVES];
-  const attr: { damage: number; speed?: number; radius?: number } | undefined = raw.hits.length ? LS_ATTRIBUTES[raw.hits[0]!] : undefined;
+  const attr: { damage: number; speed?: number; radius?: number; blastMs?: number; jumpAngle?: number } | undefined = raw.hits.length ? LS_ATTRIBUTES[raw.hits[0]!] : undefined;
   const skill: Rules | undefined = source && rules[source];
   const gear = source && LS_GEAR[source];
   const color = profiles[id][3];
@@ -150,12 +150,45 @@ function attack(id: ExpansionId, key: string, nextComboId?: string, source?: key
       radius: attr?.radius ?? 0.32, spawnOffset: { x: 0, y: 1, z: 0.65 },
     } : undefined,
   }, gear ? { loop: 0, ...gear } : {});
+  if (source === "SUPERBOMB") {
+    // ioObjectItemSkill::SetActionState overlaps the final 100 ms of the
+    // start ANI with SetLoopState, where the object is equipped.
+    const lead = Math.max(1, ticks(raw.duration * raw.rate - 100));
+    move.clipFrames = move.motionFrames;
+    move.motionFrames = lead;
+    move.startupFrames = (move.preFrames ?? 0) + lead;
+  }
+  if (id === "captain_hook" && key === "atk_jump") {
+    // Hook's bundled 204 has damage and push but no bound parameters.
+    // Use the aerial bound from 613 for the slam and one floor rebound.
+    const bound = LS_ATTRIBUTES[613];
+    move.woundType = bound.target;
+    move.launches = move.groundBounce = true;
+    move.knockbackGround.up = move.knockbackAir.up = -bound.airBlow;
+    move.reboundSpeed = bound.rebound;
+    move.reboundPush = bound.reboundPush;
+    move.reboundGravity = bound.reboundGravity;
+  }
   const shot = move.spawnProjectile;
   if (shot?.lifts) {
     shot.explosive = true;
-    if (source === "BombShower") {
-      shot.angles = undefined;
-      shot.angleStep = 2 * Math.PI / 5;
+    if (id === "captain_hook") {
+      shot.bombTrigger = source === "BombShower" ? "landing" : "timer";
+      if (attr?.blastMs) shot.lifetimeFrames = ticks(attr.blastMs);
+      if (key === "jump_hold" || (source === "SUPERBOMB" && key === "jump_skill_armor")) {
+        // SetJumpThrow rotates the velocity toward the floor before adding
+        // float_power. Older packs use ioThrowBombWeapon's 20 degree default.
+        const angle = (attr?.jumpAngle ?? 20) * Math.PI / 180;
+        shot.lifts[0] -= shot.speed * Math.sin(angle);
+        shot.speed *= Math.cos(angle);
+        shot.speeds = [shot.speed];
+      }
+      if (source === "BombShower") {
+        // ioScatterBombSkill centers the middle bomb on the owner's facing.
+        const step = LS_GEAR.BombShower.scatter * Math.PI / 180 / raw.hits.length;
+        shot.angles = raw.hits.map((_, i) => (i - (raw.hits.length - 1) / 2) * step);
+        shot.angleStep = step;
+      }
     }
   }
   if (mine) {

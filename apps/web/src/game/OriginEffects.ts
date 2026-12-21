@@ -9,6 +9,8 @@ export function contactKey(id: string, index?: number) {
 
 type Layer = {
   mesh?: string;
+  solid?: boolean;
+  glow?: string;
   rotation?: [number, number, number, number];
   yaw?: number;
   texture: string;
@@ -39,7 +41,7 @@ type Pack = {
   effects: Record<string, Layer[]>;
 };
 type LiveLayer = {
-  object: THREE.Sprite | THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  object: THREE.Sprite | THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial | THREE.MeshBasicMaterial[]>;
   layer: Layer;
   start: number;
   origin: THREE.Vector3;
@@ -86,6 +88,7 @@ export class OriginEffects {
       .then(async (data: Pack) => {
         const layers = Object.values(data.effects).flat();
         const files = new Set(layers.map(layer => layer.texture));
+        for (const layer of layers) if (layer.glow) files.add(layer.glow);
         for (const cue of Object.values(data.trails ?? {}).flat()) files.add(cue.texture);
         const meshes = new Set(layers.flatMap(layer => layer.mesh ? [layer.mesh] : []));
         await Promise.all([...meshes].map(async name => {
@@ -128,21 +131,30 @@ export class OriginEffects {
       for (const [at, name] of (move && pack.cues[move]) || []) {
         for (const layer of pack.effects[name]) {
           const map = textures.get(layer.texture);
-          if (!map) continue;
+          if (!map && !layer.solid) continue;
           const floor = !layer.mesh && (move?.startsWith("target:") || layer.plane || layer.texture.startsWith("magic_circle"));
           // Stagger a small pool of overlapping sprites for sustained emitters.
           const count = layer.emitRate ? Math.min(4, Math.ceil(layer.emitRate * layer.life / 60)) :
             layer.speed || layer.angles?.[0] !== layer.angles?.[1] ? layer.count : 1;
           for (let i = 0; i < count; i++) {
             const options = {
-              map, transparent: true, depthWrite: false, toneMapped: false,
+              map: map ?? null, transparent: !layer.solid, depthWrite: !!layer.solid, toneMapped: false,
               blending: layer.add ? THREE.AdditiveBlending : THREE.NormalBlending,
             } as const;
             let object: LiveLayer["object"];
             if (layer.mesh) {
               const geometry = geometries.get(layer.mesh);
               if (!geometry) continue;
-              object = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ ...options, side: THREE.DoubleSide }));
+              const body = new THREE.MeshBasicMaterial({ ...options, side: THREE.DoubleSide });
+              if (layer.solid) {
+                if (!map) body.color.set(0x353535);
+                if (!geometry.boundingBox) geometry.computeBoundingBox();
+              }
+              const glow = layer.glow && textures.get(layer.glow);
+              object = new THREE.Mesh(geometry, glow ? [body, new THREE.MeshBasicMaterial({
+                map: glow, side: THREE.DoubleSide, transparent: true, depthWrite: false,
+                toneMapped: false, blending: THREE.AdditiveBlending,
+              })] : body);
               if (layer.rotation) {
                 const [x,y,z,w] = layer.rotation;
                 object.quaternion.set(-x,-y,z,w).normalize();
@@ -214,8 +226,10 @@ export class OriginEffects {
       }
       const { color, alpha, scale, w, h } = layer;
       const rgb = (index: number) => sample(color, 3, index, t, 255) / 255;
-      object.material.color.setRGB(rgb(1), rgb(2), rgb(3), THREE.SRGBColorSpace);
-      object.material.opacity = sample(alpha, 1, 1, t, 1 - t) * opacity;
+      if (!layer.solid && !Array.isArray(object.material)) {
+        object.material.color.setRGB(rgb(1), rgb(2), rgb(3), THREE.SRGBColorSpace);
+        object.material.opacity = sample(alpha, 1, 1, t, 1 - t) * opacity;
+      }
       if (layer.mesh) {
         object.scale.set(sample(scale, 3, 1, t, 1), sample(scale, 3, 2, t, 1), sample(scale, 3, 3, t, 1));
         continue;
@@ -227,6 +241,11 @@ export class OriginEffects {
     }
   }
 
+  get floorOffset() {
+    const body = this.live.find(item => item.layer.solid)?.object;
+    return body instanceof THREE.Mesh ? -(body.geometry.boundingBox?.min.y ?? 0) : 0;
+  }
+
   dispose() {
     for (const { bone } of this.sizes) bone.scale.setScalar(1);
     for (const trail of this.trails) trail.dispose();
@@ -234,7 +253,8 @@ export class OriginEffects {
     this.sizes = [];
     for (const { object } of this.live) {
       object.removeFromParent();
-      object.material.dispose();
+      if (Array.isArray(object.material)) object.material.forEach(material => material.dispose());
+      else object.material.dispose();
     }
     this.live = [];
     this.move = null;

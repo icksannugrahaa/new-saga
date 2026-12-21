@@ -33,3 +33,23 @@ test("a skipped render frame still samples the same curved path from the hand cl
   assert.deepEqual(root.children, [hand]);
   texture.dispose();
 });
+
+test("Guan Yu release can sample the first trail segment at 250 ms", () => {
+  const root = new THREE.Group();
+  const hand = new THREE.Bone();
+  root.add(hand);
+  const clip = new THREE.AnimationClip("release", 0.7, []);
+  const cue = {
+    from: [0, 0, 0], to: [1, 0, 0], pre: 0, frames: 42,
+    segments: 60, sampleHz: 200, start: 250, end: 400, span: 80,
+  };
+  const texture = new THREE.Texture();
+  const trail = new WeaponTrail(cue, hand, new THREE.Matrix4(), 1, texture, root, clip);
+  trail.sync(15);
+  const ribbon = root.children[1];
+  assert.ok(ribbon.geometry.getAttribute("position").array.every(Number.isFinite));
+  trail.sync(16);
+  assert.equal(ribbon.visible, true);
+  trail.dispose();
+  texture.dispose();
+});

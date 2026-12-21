@@ -529,7 +529,8 @@ describe("Shipping follow-up animations", () => {
     const w = duel("kage_ninja", 4);
     const [a] = w.players;
     frames(w, 2, BTN_DASH, 1);
-    expect(a.vel.x).toBeCloseTo(getHero("wild_boxer").dashSpeed);
+    expect(getHero("kage_ninja").dashSpeed).toBe(getHero("wild_boxer").dashSpeed);
+    expect(a.vel.x).toBeCloseTo(2 * 25 / 60);
     const start = a.pos.x;
     frames(w, 1, BTN_ATTACK, 1);
     frames(w, 5);

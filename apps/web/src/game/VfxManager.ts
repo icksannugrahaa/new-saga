@@ -516,6 +516,9 @@ export class VfxManager {
       const flight = this.follow(this.flights, proj.id, "flight:" + contactKey(proj.move.id, proj.move.contactIndex), proj.pos, Math.max(0, elapsed));
       if (flight) {
         active.add(proj.id);
+        if (proj.move.spawnProjectile?.bombTrigger && !proj.gravity) {
+          flight.position.y += this.flights.get(proj.id)!.floorOffset;
+        }
         const pitch = Math.atan2(proj.vel.y, Math.hypot(proj.vel.x, proj.vel.z));
         flight.rotation.set(-pitch, Math.atan2(proj.vel.x, proj.vel.z), 0, "YXZ");
         if (proj.move.spawnProjectile?.shape === "blade") flight.rotateY(elapsed * 0.45);

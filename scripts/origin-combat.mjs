@@ -113,7 +113,7 @@ export function clientConfig(rs, clips, castEffects, shared) {
         downPush: a.enable_down_attack ? a.down_state_push_power_rate : undefined,
         downBlow: a.enable_down_attack ? a.down_state_blow_power_rate : undefined,
         mineDelay: a.mine_trace_delay, refresh: a.collision_list_refresh_time,
-        blastMs: a.throw_explosion_duration, returnMs: a.return_duration,
+        blastMs: a.throw_explosion_duration, jumpAngle: a.jump_floating_angle, returnMs: a.return_duration,
         lift: a.float_power / 100 || undefined, collisionMs: a.collision_delay,
         // ioWeapon::GetBoundBlowPower applies the air blow constant to the bound damage.
         rebound: a.bound_blow_jump_power && a.bound_blow_jump_power *
@@ -458,7 +458,11 @@ export function clientConfig(rs, clips, castEffects, shared) {
     }
   }
   const room = ini(rs, "mode/fightmode/sp2_fight_mode1_map1").map;
+  const moveStat = rs.byLowerPath.has("config/sp2_stat_attribute.ini")
+    ? Object.values(ini(rs, "sp2_stat_attribute")).find(entry => entry.attribute_id === "MOVE_SPEED_UP")
+    : undefined;
   return { common: {
+    moveSpeedWidth: moveStat?.change_width,
     fallSpeed: common.fall_damage_gravity_amount / 100,
     fallDamage: ini(rs, "mode/fightmode/sp2_fight_mode").fall.fall_damage,
     // ioPlayStage::GetRoomGravity uses the map setting for weapon rebounds.

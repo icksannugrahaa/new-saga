@@ -172,6 +172,7 @@ export type HitboxShape = {
 export type ProjectileSpawnDef = {
   terrainGap?: number;
   shape?: "arrow" | "blade";
+  bombTrigger?: "timer" | "landing";
   count?: number;
   angleStep?: number;
   angles?: number[];
@@ -204,6 +205,8 @@ export type AttackMoveDef = {
   preFrames?: number;
   preClip?: string;
   motionFrames?: number;
+  /** Full playback length when a later phase interrupts the action clip. */
+  clipFrames?: number;
   loopFrames?: number;
   finishFrames?: number;
   contacts?: Pick<AttackMoveDef, "damage" | "knockbackGround" | "knockbackAir" | "reversePush" | "breaksGuard" | "canHitGrounded" | "downPush" | "downBlow" | "woundType" | "burn" | "guardRate">[];
@@ -412,6 +415,8 @@ export type PlayerState = {
   /** Transform */
   pos: Vec3;
   vel: Vec3;
+  /** Initial speed for the next ground displacement, only while speed changes. */
+  groundSpeedBefore?: number;
   facing: number; // yaw angle in radians (0 = +z, PI/2 = +x)
   grounded: boolean;
   /** Vitals (mirrored from active roster slot) */
@@ -453,7 +458,12 @@ export type PlayerState = {
   faintTimer: number;
   woundType?: number;
   airAttackUsed?: boolean;
+  /** Direction held during Hook's equip animation, independent of ground inertia. */
+  bombEquipMoving?: boolean;
+  /** Remaining in-hand fuse after equip finishes and until fire_s. */
   bombTicks?: number;
+  /** ASD equips a separate item. Its fuse starts only when thrown. */
+  superBomb?: boolean;
   highJumpReady?: number;
   airGuard?: boolean;
   curseTicks?: number;

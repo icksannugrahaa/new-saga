@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ARENAS, BTN_ATTACK, BTN_DASH, BTN_GUARD, BTN_SKILL_A, BTN_SKILL_H, BTN_SKILL_T, BTN_SKILL_W, BTN_SWAP_NEXT, HERO_IDS, EXPANSION_IDS, STARTER_HERO_IDS, swapButton, SWAP_BUTTONS,
+  ARENAS, LS_COMMON, TICK_RATE, locomotionRate, BTN_ATTACK, BTN_DASH, BTN_GUARD, BTN_SKILL_A, BTN_SKILL_H, BTN_SKILL_T, BTN_SKILL_W, BTN_SWAP_NEXT, HERO_IDS, EXPANSION_IDS, STARTER_HERO_IDS, swapButton, SWAP_BUTTONS,
   applyAttackHit, applyDropOut, cloneWorld, completeRoster, createInitialWorld, floorAt, getArena, getHero,
   getSkill, setTrainingDummyHero, setTrainingUnlimited, stepWorld, type WorldState,
 } from "../../index.js";
@@ -58,13 +58,53 @@ describe("Hero roster", () => {
     expect(p.activeHeroIndex).toBe(1);
   });
 
+  it.each(HERO_IDS)("%s accelerates along the input direction with the client movement curve", id => {
+    const world = createInitialWorld({
+      mode: "training", arenaId: "colosseum01", skipCountdown: true,
+      players: [{ id: "a", name: "A", team: 0, roster: [id] }],
+    });
+    const p = world.players[0], hero = getHero(id);
+    p.pos = { x: 0, y: 0, z: 0 };
+    const rate = hero.moveSpeed / (LS_COMMON.speed * (1 + LS_COMMON.moveSpeedWidth / 2));
+    const step = LS_COMMON.accel / TICK_RATE;
+    advance(world, 1, 0, 1, 1);
+    expect(locomotionRate(p)).toBeCloseTo(rate);
+    expect(Math.hypot(p.vel.x, p.vel.z)).toBeCloseTo(step);
+    advance(world, 5, 0, 1, 1);
+    expect(Math.hypot(p.pos.x, p.pos.z)).toBeCloseTo(0.5 * LS_COMMON.accel * (5 / TICK_RATE) ** 2, 6);
+    advance(world, 1, 0, -1);
+    expect(p.vel.x).toBeCloseTo(-7 * step);
+    expect(p.vel.z).toBe(0);
+    advance(world, 15, 0, -1);
+    expect(p.vel.x).toBeCloseTo(-hero.moveSpeed);
+    expect(locomotionRate(p)).toBeCloseTo(rate);
+    const coast = cloneWorld(world);
+    const fighter = coast.players[0];
+    advance(coast, 1);
+    const releaseX = fighter.pos.x;
+    expect(fighter.state).toBe("IDLE");
+    expect(fighter.vel.x).toBeCloseTo(-hero.moveSpeed + LS_COMMON.mapFriction / TICK_RATE);
+    advance(coast, 6);
+    const dt = 6 / TICK_RATE;
+    expect(releaseX - fighter.pos.x).toBeCloseTo(hero.moveSpeed * dt - 0.5 * LS_COMMON.mapFriction * dt ** 2, 6);
+    advance(coast, 24);
+    expect(fighter.vel.x).toBeCloseTo(0);
+    advance(world, 1, BTN_DASH, -1);
+    if (p.state === "SPRINT") {
+      expect(p.vel.x).toBeCloseTo(-hero.moveSpeed - step);
+      expect(locomotionRate(p)).toBeCloseTo(rate * hero.dashSpeed / hero.moveSpeed);
+      advance(world, 10, 0, -1);
+      expect(p.vel.x).toBeCloseTo(-hero.dashSpeed);
+    }
+  });
+
   it.each(STARTER_HERO_IDS.filter(id => id !== "fire_mage"))("%s can reverse, run or roll into guard and start a tap within 300ms", id => {
     const world = createInitialWorld({
       mode: "training", arenaId: "colosseum01",
       players: [{ id: "a", name: "A", team: 0, roster: [id] }],
     });
     const p = world.players[0], hero = getHero(id);
-    advance(world, 6, 0, 1);
+    advance(world, 15, 0, 1);
     expect(p.vel.x).toBeCloseTo(hero.moveSpeed);
     advance(world, 4, 0, -1);
     expect(p.vel.x).toBeLessThan(0);
@@ -75,6 +115,7 @@ describe("Hero roster", () => {
       advance(world, 23, BTN_GUARD);
       expect(p.state).toBe("DASH");
     } else {
+      advance(world, 1, 0, 1);
       expect(p.vel.x).toBeCloseTo(hero.dashSpeed);
     }
     advance(world, 1, BTN_GUARD);
@@ -222,6 +263,11 @@ describe("Sandbox skill gauge", () => {
         expect(p.skillGauges[slot]).toBe(100);
         if (skill.teleport === "forward") {
           advance(w, (skill.move.preFrames ?? 0) + 1);
+          advance(w, 1, BTN_ATTACK);
+        }
+        if (skill.source === "SUPERBOMB") {
+          advance(w, 30);
+          expect(p.superBomb).toBe(true);
           advance(w, 1, BTN_ATTACK);
         }
         // Allow upward boosts to land before testing a second grounded cast.

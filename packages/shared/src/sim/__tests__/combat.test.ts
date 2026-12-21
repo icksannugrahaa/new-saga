@@ -81,8 +81,9 @@ describe("San Saga 60Hz combat simulation", () => {
     stepMany(world, 20, (t) => ({
       p1: { seq: t, moveX: 1, moveZ: 0, buttons: 0 },
     }));
-    // 72 m/s² up to 5.4 m/s. Physics advances before the next input is applied.
-    expect(p1.pos.x - startX).toBeCloseTo(1.55, 4);
+    // 19 displacements at 60 Hz. Twelve steps at 25 m/s² reach 5 m/s,
+    // the thirteenth averages 5 and 5.4, then six at the cap.
+    expect(p1.pos.x - startX).toBeCloseTo(0.5 + (5.2 + 6 * 5.4) / 60, 6);
     expect(p1.state).toBe("RUN");
 
     // Dash
@@ -908,6 +909,7 @@ describe("San Saga 60Hz combat simulation", () => {
       for (const btn of [BTN_SKILL_W, BTN_SKILL_A, BTN_SKILL_H, BTN_SKILL_T]) {
         p1.state = "IDLE";
         p1.activeMoveId = null;
+        p1.superBomb = undefined;
         p1.hitstopTimer = 0;
         p1.hitstunTimer = 0;
         p1.prevButtons = 0;

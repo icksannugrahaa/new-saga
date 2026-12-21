@@ -4,7 +4,9 @@ import { useState, useEffect } from "react";
 import {
   magazine,
   CHARGE_PROFILE,
+  LS_HEROES,
   weaponHero,
+  holdingBomb,
   BTN_PICKUP, BTN_SKILL_A, BTN_SKILL_H, BTN_SKILL_T, BTN_SKILL_W,
   counterWindowFrames,
   isSkillReady,
@@ -40,7 +42,11 @@ const BUFF_NAMES = {
   haste: "Haste", giant: "Giant", fireResist: "Fire Resist" };
 
 function trainingCue(player: PlayerState, classic: boolean) {
-  if (player.bombTicks) return { key: classic ? "D" : "J", label: "Throw bomb", remaining: player.bombTicks / (30 * TICK_RATE) };
+  if (player.superBomb) return { key: classic ? "D" : "J", label: "Throw Super Bomb", remaining: 1 };
+  if (player.bombTicks) return {
+    key: classic ? "D" : "J", label: player.activeMoveId ? "Bomb armed" : "Throw bomb",
+    remaining: player.bombTicks / (LS_HEROES.captain_hook.fuse * TICK_RATE / 1000),
+  };
   if (player.warCryUntil) return null;
   const attack = classic ? "D" : "J";
   if (player.state === "GUARD" && player.blockCounterWindow > 0) {
@@ -541,6 +547,7 @@ export function GameHud({
               {gun && <span>{gun.cost > 1 ? "Energy " + Math.floor(gun.value * 100 / gun.max) + "%" :
                 (gun.slot.reloadTicks ? "Reload " : "Ammo ") + gun.value + "/" + gun.max}
                 {gun.value < gun.cost && gun.cost === 1 && !gun.slot.reloadTicks ? (controlPreset === "lost_saga" ? " · S" : " · C") : ""} </span>}
+              {localPlayer.superBomb && <span>Super Bomb </span>}
               {localPlayer.bombTicks && <span>Bomb {Math.ceil(localPlayer.bombTicks / TICK_RATE)}s </span>}
               {Object.entries(BUFF_NAMES).map(([key,name]) => {
               const ticks = localPlayer.buffs[key as keyof typeof BUFF_NAMES];
@@ -563,7 +570,7 @@ export function GameHud({
               const key = controlPreset === "modern"
                 ? bindings[`swap${offset+1}` as keyof typeof bindings].replace(/^(Digit|Key)/,"") : offset+1;
               return <button key={slot.heroId} aria-label={"Swap to "+name} aria-pressed={active}
-                disabled={active || !slot.alive} title={name+" · "+Math.ceil(slot.hp)+" / "+slot.maxHp}
+                disabled={active || !slot.alive || holdingBomb(localPlayer)} title={name+" · "+Math.ceil(slot.hp)+" / "+slot.maxHp}
                 data-ko={!slot.alive} onClick={() => onSwap(idx)}>
                 <img src={portrait(slot.heroId)} alt="" />
                 <i style={{width: 100*slot.hp/slot.maxHp+"%"}} />
@@ -582,6 +589,7 @@ export function GameHud({
               const charged = skill && isSkillReady(skill,gauge);
               const wounded = ["HITSTUN","FAINT","KNEEL_FAINT","AIR_JUGGLE"].includes(localPlayer.state);
               const restriction = !charged ? null :
+                holdingBomb(localPlayer) ? "Bomb armed" :
                 localPlayer.warCryUntil ? "Stunned" :
                 localPlayer.state === "KNOCKDOWN" && !skill.canUseWhileDown ? "Down" :
                 wounded && !skill.canUseWhileHitstun ? "Stunned" :

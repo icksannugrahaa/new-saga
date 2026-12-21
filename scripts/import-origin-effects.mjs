@@ -12,6 +12,8 @@ const { skills, heroes: profiles, attacks } = JSON.parse(readFileSync(process.ar
 const tmp = mkdtempSync(join(tmpdir(), "san-effects-"));
 const models = new Set();
 const opaque = new Set();
+const solidModels = new Set(["captain_throw_bomb", "drop_pirate_bomb"]);
+const glowMaps = new Map();
 const maps = new Map();
 const ticks = ms => Math.round(ms * TICK_RATE / 1000);
 const cues = {}, effects = {}, textures = new Set();
@@ -167,7 +169,8 @@ function layers(script, sustained) {
       count: mesh ? 1 : Math.min(4, numbers("start_create_particles")[0] || 1),
       rotation: mesh ? numbers("rot_offset") : undefined,
       yaw: mesh ? numbers("start_rot_angle")[0] : undefined, alpha: numbers("alpha_rate"), color: numbers("color_rate"),
-      scale: numbers("scale_rate"), add: mesh ? !opaque.has(mesh) : ["add", "screen"].includes(fields.render_type?.[0]) });
+      scale: numbers("scale_rate"), add: mesh ? !opaque.has(mesh) : ["add", "screen"].includes(fields.render_type?.[0]),
+      solid: solidModels.has(mesh) || undefined, glow: glowMaps.get(mesh) });
   }
   return result;
 }
@@ -233,12 +236,16 @@ try {
     const src = join(tmp, "resource/mesh", mesh + ".msh");
     if (!existsSync(material) || !existsSync(src)) throw Error("Missing: " + mesh);
     const mat = readFileSync(material, "latin1");
-    if (!mat.includes("scene_blend add")) opaque.add(mesh);
+    if (solidModels.has(mesh) || !mat.includes("scene_blend add")) opaque.add(mesh);
     const matches = [...mat.matchAll(/^\s*texture\s+(\S+[.]dds)/gmi)];
-    const path = matches.at(-1)[1].replaceAll("\\", "/").toLowerCase();
-    const name = path.split("/").pop();
-    (path.startsWith("effecttexture/") ? textures : direct).add(name);
-    maps.set(mesh, name);
+    // Keep the bomb shell and the additive fuse in separate submeshes.
+    const files = solidModels.has(mesh) ? matches : matches.slice(-1);
+    for (const [index, match] of files.entries()) {
+      const path = match[1].replaceAll("\\", "/").toLowerCase();
+      const name = path.split("/").pop();
+      (path.startsWith("effecttexture/") ? textures : direct).add(name);
+      (index === 0 ? maps : glowMaps).set(mesh, name);
+    }
     const buf = readFileSync(src);
     parseMsh(buf.buffer, buf.byteOffset, buf.length);
     copyFileSync(src, join(root, "meshes", mesh + ".msh"));

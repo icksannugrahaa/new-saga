@@ -4,7 +4,7 @@ import { doubles, origin } from "./wasm/origin.js";
 import { ticks } from "../data/attackTiming.js";
 import { LS_COMMON, LS_HEROES, LS_BUFFS, LS_GEAR, LS_MOVES } from "../data/catalog/lsAttackCues.js";
 import { getArena } from "../data/arenas/sky_platform.js";
-import { weaponHero, findMoveDef, fighterJumpCount, combatHero } from "../data/heroes/index.js";
+import { getHero, holdingBomb, weaponHero, findMoveDef, fighterJumpCount, combatHero } from "../data/heroes/index.js";
 import { getSkill, isSkillReady } from "../data/skills/index.js";
 import {
   BTN_ATTACK,
@@ -108,6 +108,7 @@ export function applySlotToActiveHero(player: PlayerState, slotIndex: number): v
   if (!slot) return;
   player.useRoomGravity = player.fighting = player.axeBounceUntil = undefined;
   player.flightBoostTicks = player.flightLowTicks = undefined;
+  player.bombEquipMoving = player.superBomb = undefined;
   player.bombTicks = player.curseTicks = player.flightSource = player.forcedYaw = undefined;
   player.buffs = emptyBuffs();
   player.burn = undefined;
@@ -176,6 +177,7 @@ function consumeBufferBit(player: PlayerState, bit: number): void {
 }
 
 export function clearMoveState(player: PlayerState): void {
+  player.bombEquipMoving = undefined;
   player.highJumpReady = player.airGuard = undefined;
   player.airLift = player.jumpReserved = player.landingClip = undefined;
   player.trackedOpponent = undefined;
@@ -374,6 +376,7 @@ function tryStartSkill(
   allowHitstun: boolean,
   direction: { x: number; z: number; mag: number }
 ): boolean {
+  if (holdingBomb(player)) return false;
   const skillId = player.equippedGear[slot];
   if (!skillId) return false; // Gear is dropped!
   const skill = getSkill(skillId);
@@ -501,7 +504,7 @@ function applySupportSkill(world: WorldState, player: PlayerState, source: strin
 }
 
 function tryStartSwap(player: PlayerState, targetIndex: number | null): boolean {
-  if (targetIndex === null) return false;
+  if (targetIndex === null || holdingBomb(player)) return false;
   if (player.swapCooldown > 0) return false;
   if (targetIndex === player.activeHeroIndex) return false;
   const slot = player.roster[targetIndex];
@@ -727,6 +730,8 @@ function advanceTimers(player: PlayerState) {
 
 export function tickPlayerTimers(player: PlayerState, tick: number): void {
   tickMagazine(player);
+  // Count whole ticks after ChangeToBombEquipEnd, including hitstop.
+  if (player.bombTicks) player.bombTicks--;
   for (const key of ["toxic", "venom"] as const) {
     if (!player.buffs[key] || player.hp <= 1) continue;
     const poison = key === "toxic" ? LS_BUFFS["012_Toxic_10sec"] : LS_BUFFS["012MB_Poison_State"];
@@ -838,6 +843,7 @@ function beginCharge(world: WorldState, player: PlayerState, move: ReturnType<ty
   player.chargePower = CHARGE_PROFILE[hero.id].full > CHARGE_PROFILE[hero.id].start ? 0 : 1;
   player.state = "HOLD_CHARGE";
   player.stateFrame = 0;
+  if (type === "HOOK") player.bombEquipMoving = !!move.mag;
   if (hero.holdAttack.groundTarget) player.spellTarget = spellPoint(world, player);
 }
 
@@ -873,6 +879,49 @@ function aimJumpBow(world: WorldState, player: PlayerState, move: ReturnType<typ
   startAttackMove(world, player, hero.jumpAttack.id, "JUMP_ATTACK", 0);
 }
 
+function movementRates(player: PlayerState, hero = combatHero(player)) {
+  const haste = LS_BUFFS["001_Haste_100+_Own"];
+  const speed = origin.movementRate(hero.moveSpeed, player.buffs.haste ? haste.speed : 0,
+    player.buffs.parrot ? LS_BUFFS["002_Haste_300+"].speed : 0,
+    player.buffs.dragon ? LS_BUFFS["014MB_AS_Speed"].speed : 0,
+    player.buffs.small ? LS_BUFFS["021_Minimize_Speed"].speed : 0,
+    player.buffs.cloak ? LS_BUFFS["012_Hiding_10sec"].speed : 0,
+    player.buffs.venom ? LS_BUFFS["012MB_Poison_Slow"].speed : 0,
+    player.buffs.toxic ? LS_BUFFS["012_Toxic_Slow"].speed : 0);
+  const dashRate = player.buffs.haste > 0 ? speed * haste.dash : speed;
+  return { speed, dashRate };
+}
+
+// ioBaseChar::GetRunDashAniRate compares the state speed cap with the
+// midpoint of the movement stat range, even while accelerating.
+export function locomotionRate(player: PlayerState): number {
+  const hero = combatHero(player);
+  const { speed, dashRate } = movementRates(player, hero);
+  const cap = player.state === "SPRINT" ? hero.dashSpeed * dashRate : hero.moveSpeed * speed;
+  return cap / (LS_COMMON.speed * (1 + LS_COMMON.moveSpeedWidth / 2));
+}
+
+// ProcessMoveSpeed accelerates a scalar. Turning changes the direction
+// independently, so reversing does not spend a second ramp braking to zero.
+function accelerateGround(player: PlayerState, direction: { x: number; z: number }, cap: number) {
+  const before = Math.hypot(player.vel.x, player.vel.z);
+  const magnitude = Math.hypot(direction.x, direction.z);
+  const after = Math.min(before + MOVE_ACCEL_GROUND * DT, cap * Math.min(1, magnitude));
+  player.groundSpeedBefore = before === after ? undefined : before;
+  player.vel.x = direction.x * after / magnitude;
+  player.vel.z = direction.z * after / magnitude;
+}
+
+// ProcessMapFriction removes a fixed amount of speed per second in CS_DELAY.
+function slowGround(player: PlayerState) {
+  const before = Math.hypot(player.vel.x, player.vel.z);
+  if (!before) return;
+  const after = Math.max(0, before - LS_COMMON.mapFriction * DT);
+  player.groundSpeedBefore = after > 0 ? before : undefined;
+  player.vel.x *= after / before;
+  player.vel.z *= after / before;
+}
+
 export function updatePlayerFSM(
   world: WorldState,
   player: PlayerState,
@@ -900,21 +949,18 @@ export function updatePlayerFSM(
   const dashBranch = armed && "dashCharge" in data ? ticks(data.dashCharge) : 0;
   const holdJump = armed && hero.jumpHoldAttack && "jumpCharge" in data
     ? Math.ceil(data.jumpCharge * TICK_RATE / 1000) : Infinity;
-  const haste = LS_BUFFS["001_Haste_100+_Own"];
-  const speed = origin.movementRate(hero.moveSpeed, player.buffs.haste ? haste.speed : 0,
-    player.buffs.parrot ? LS_BUFFS["002_Haste_300+"].speed : 0,
-    player.buffs.dragon ? LS_BUFFS["014MB_AS_Speed"].speed : 0,
-    player.buffs.small ? LS_BUFFS["021_Minimize_Speed"].speed : 0,
-    player.buffs.cloak ? LS_BUFFS["012_Hiding_10sec"].speed : 0,
-    player.buffs.venom ? LS_BUFFS["012MB_Poison_Slow"].speed : 0,
-    player.buffs.toxic ? LS_BUFFS["012_Toxic_Slow"].speed : 0);
-  const dashRate = player.buffs.haste > 0 ? speed * haste.dash : speed;
+  const { speed, dashRate } = movementRates(player, hero);
   const move = normalizeMoveInput(input.moveX, input.moveZ);
   const held = input.buttons;
   const pressed = held & ~player.prevButtons;
   captureInput(player, input);
+  if (!armed || data.weaponType !== "HOOK") player.bombTicks = undefined;
+  // Discard blocked inputs here so a buffered skill cannot land the player
+  // through the aerial chord grace window or fire just after the throw.
+  if (holdingBomb(player)) {
+    player.bufferedButtons &= ~(BTN_SKILL_W | BTN_SKILL_A | BTN_SKILL_H | BTN_SKILL_T);
+  }
   const activeButtons = player.bufferedButtons & (player.buffs.venom || player.buffs.toxic ? ~BTN_DASH : -1);
-  if (player.bombTicks && (!armed || data.weaponType !== "HOOK")) player.bombTicks = undefined;
   if (player.nextBasic && (world.tick > player.nextBasic.until ||
       (player.state !== "RUN" && player.state !== "IDLE"))) {
     player.nextBasic = undefined;
@@ -1229,12 +1275,14 @@ export function updatePlayerFSM(
 
     case "HOLD_CHARGE": {
       if (data.weaponType === "HOOK") {
+        player.bombEquipMoving = !!move.mag;
         player.chargePower = origin.chargePower(player.stateFrame, ticks(data.equipMs), 0);
-        player.vel.x = move.x * hero.moveSpeed * data.gatherSpeed;
-        player.vel.z = move.z * hero.moveSpeed * data.gatherSpeed;
-        if (move.mag) player.facing = yawFromDir(move.x, move.z);
-        if (player.stateFrame === ticks(data.armMs)) player.bombTicks = ticks(data.fuse);
-        if (player.chargePower >= 1) {
+        if (move.mag) {
+          accelerateGround(player, move, hero.moveSpeed * speed * data.gatherSpeed);
+          player.facing = yawFromDir(move.x, move.z);
+        } else slowGround(player);
+        if (player.stateFrame >= ticks(data.equipMs)) {
+          player.bombTicks = ticks(data.fuse);
           clearMoveState(player);
           player.state = player.grounded ? "IDLE" : "FALL";
           player.stateFrame = 0;
@@ -1445,7 +1493,7 @@ export function updatePlayerFSM(
         }
       }
       const threshold = player.state === "DASH_ATTACK" ? dashBranch :
-        player.state === "JUMP_ATTACK" && hero.jumpHoldAttack ? holdJump :
+        player.state === "JUMP_ATTACK" && !holdingBomb(player) && hero.jumpHoldAttack ? holdJump :
         player.state === "ATTACK_COMBO" && armed ? profile.start : 0;
       const blocked = player.state === "ATTACK_COMBO" && (!!(held & BTN_GUARD) || !!getSkillPress(activeButtons));
       const branch = threshold && origin.chargeBranch(player.stateFrame, player.attackHoldTicks, threshold, Number(blocked));
@@ -1485,10 +1533,14 @@ export function updatePlayerFSM(
       if (moveDef.moveAttack && player.stateFrame >= (moveDef.preFrames ?? 0)) {
         const { speedRate, turn } = moveDef.moveAttack;
         if (move.mag) {
-          const i = origin.steer(player.vel.x, player.vel.z, move.x, move.z, hero.moveSpeed, speed,
-            speedRate, player.grounded ? MOVE_ACCEL_GROUND : MOVE_ACCEL_AIR, DT, Number(!player.grounded)) / 8;
-          player.vel.x = doubles[i];
-          player.vel.z = doubles[i + 1];
+          if (player.grounded) {
+            accelerateGround(player, move, hero.moveSpeed * speed * speedRate);
+          } else {
+            const i = origin.steer(player.vel.x, player.vel.z, move.x, move.z, hero.moveSpeed, speed,
+              speedRate, MOVE_ACCEL_AIR, DT, 1) / 8;
+            player.vel.x = doubles[i];
+            player.vel.z = doubles[i + 1];
+          }
           if (turn) player.facing = yawFromDir(move.x, move.z);
         } else applyFriction(player, GROUND_STOP_FRICTION);
       }
@@ -1625,6 +1677,7 @@ export function updatePlayerFSM(
         }
         if (player.stateFrame >= moveDef.cancelWindow[0] && (player.reservedAttack || (activeButtons & BTN_ATTACK))) {
           consumeBufferBit(player, BTN_ATTACK);
+          if (move.mag && data.weaponType === "HOOK") player.facing = yawFromDir(move.x, move.z);
           startAttackMove(world, player, hero.dashHoldAttack.id, "HOLD_ATTACK", 0, null, !move.mag);
           return;
         }
@@ -1792,8 +1845,7 @@ export function updatePlayerFSM(
       }
       if (move.mag) {
         player.dashTimer = DASH_DURATION_FRAMES;
-        player.vel.x = move.x * hero.dashSpeed * dashRate;
-        player.vel.z = move.z * hero.dashSpeed * dashRate;
+        accelerateGround(player, move, hero.dashSpeed * dashRate);
       } else {
         // dash_upkeep_duration is the grace period AFTER releasing direction.
         applyFriction(player, GROUND_STOP_FRICTION);
@@ -1937,7 +1989,7 @@ export function updatePlayerFSM(
       // An unsupported aerial double-tap must not become a ground action on landing.
       consumeBufferBit(player, BTN_DASH);
       // The second jump becomes available after the first 50 ms.
-      if ((activeButtons & BTN_JUMP) && player.jumpsRemaining > 0 && player.stateFrame >= 3) {
+      if (!holdingBomb(player) && (activeButtons & BTN_JUMP) && player.jumpsRemaining > 0 && player.stateFrame >= 3) {
         consumeBufferBit(player, BTN_JUMP);
         const sin = Math.sin(takeoffFacing), cos = Math.cos(takeoffFacing);
         const forward = sin * move.x + cos * move.z;
@@ -1965,7 +2017,7 @@ export function updatePlayerFSM(
       if (activeButtons & BTN_ATTACK) {
         consumeBufferBit(player, BTN_ATTACK);
         if (!player.airAttackUsed) {
-          if (armed && data.jumpType === "AIM_JUMP") {
+          if (!holdingBomb(player) && armed && data.jumpType === "AIM_JUMP") {
             const gun = magazine(player);
             if (gun && gun.value < gun.cost) return;
             beginCharge(world, player, move);
@@ -1973,8 +2025,7 @@ export function updatePlayerFSM(
             return;
           }
           player.airAttackUsed = true;
-          const aerial = player.bombTicks && hero.bombThrowAir ? hero.bombThrowAir : hero.jumpAttack;
-          player.bombTicks = undefined;
+          const aerial = holdingBomb(player) ? getHero("captain_hook").bombThrowAir! : hero.jumpAttack;
           startAttackMove(world, player, aerial.id, "JUMP_ATTACK", 0, null, move.mag === 0);
           return;
         }
@@ -2053,10 +2104,12 @@ export function updatePlayerFSM(
         player.stateFrame = 0;
         player.dashTimer = rolling && roll ? ticks(roll.duration * roll.rate + roll.delay) : DASH_DURATION_FRAMES;
         const fwd = forwardFromYaw(player.facing);
-        const velocity = (rolling && roll ? roll.force / 100 : hero.dashSpeed) * dashRate;
-        player.vel.x = fwd.x * velocity;
-        player.vel.z = fwd.z * velocity;
-        if (rolling) world.events.push({ type: "dash", tick: world.tick, playerId: player.id, pos: { ...player.pos } });
+        if (rolling) {
+          const velocity = (roll ? roll.force / 100 : hero.dashSpeed) * dashRate;
+          player.vel.x = fwd.x * velocity;
+          player.vel.z = fwd.z * velocity;
+          world.events.push({ type: "dash", tick: world.tick, playerId: player.id, pos: { ...player.pos } });
+        } else accelerateGround(player, move.mag ? move : fwd, hero.dashSpeed * dashRate);
         return;
       }
 
@@ -2067,9 +2120,8 @@ export function updatePlayerFSM(
         if (move.mag > 0) {
           player.facing = yawFromDir(move.x, move.z);
         }
-        if (player.bombTicks && data.weaponType === "HOOK") {
-          player.bombTicks = undefined;
-          startAttackMove(world, player, hero.holdAttack.id, "HOLD_ATTACK", 0, null, !move.mag);
+        if (holdingBomb(player)) {
+          startAttackMove(world, player, getHero("captain_hook").holdAttack.id, "HOLD_ATTACK", 0, null, !move.mag);
           return;
         }
         const index = player.nextBasic?.index ?? 0;
@@ -2079,14 +2131,11 @@ export function updatePlayerFSM(
       }
 
       if (move.mag > 0) {
-        const i = origin.steer(player.vel.x, player.vel.z, move.x, move.z, hero.moveSpeed, speed,
-          1, MOVE_ACCEL_GROUND, DT, 0) / 8;
-        player.vel.x = doubles[i];
-        player.vel.z = doubles[i + 1];
+        accelerateGround(player, move, hero.moveSpeed * speed);
         player.facing = yawFromDir(move.x, move.z);
         player.state = "RUN";
       } else {
-        applyFriction(player, GROUND_STOP_FRICTION);
+        slowGround(player);
         player.state = "IDLE";
       }
       return;
