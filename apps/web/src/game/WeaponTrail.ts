@@ -101,7 +101,10 @@ export class WeaponTrail {
     const head = Math.min(now, end);
     const tail = THREE.MathUtils.lerp(Math.max(start, head - span), head, close);
     for (let i = 0; i < segments; i++) {
-      const t = (THREE.MathUtils.lerp(tail, head, i / (segments - 1)) - start) / (end - start);
+      // At the first visible frame, lerp can round a fraction below start.
+      // CatmullRomCurve3 expects a parameter inside the closed unit interval.
+      const time = THREE.MathUtils.lerp(tail, head, i / (segments - 1));
+      const t = THREE.MathUtils.clamp((time - start) / (end - start), 0, 1);
       this.curves.from.getPoint(t, this.point);
       this.positions.setXYZ(2*i, this.point.x, this.point.y, this.point.z);
       this.curves.to.getPoint(t, this.point);
