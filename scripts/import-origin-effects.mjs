@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { HEROES, SKILLS, TICK_RATE, parseAni, parseDds, parseMsh } from "../packages/shared/dist/index.js";
 
-const root = "apps/web/public/assets/origin/heroes";
+const root = "apps/web/public/assets/heroes";
 const { clips, castEffects, heroes, parts } = JSON.parse(readFileSync(join(root, "manifest.json")));
 const { skills, heroes: profiles, attacks } = JSON.parse(readFileSync(process.argv[2] ?? "origin/unpacked/gameplay/combat.json"));
 const tmp = mkdtempSync(join(tmpdir(), "san-effects-"));

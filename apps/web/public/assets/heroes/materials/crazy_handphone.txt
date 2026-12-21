@@ -1,0 +1,14 @@
+material
+{
+	technique
+	{
+		pass
+		{
+			shader_group Animate
+			texture_unit
+			{
+				texture crazy_handphone.dds
+			}
+		}
+	}
+}

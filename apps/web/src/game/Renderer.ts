@@ -409,8 +409,7 @@ export class ArenaRenderer {
   }
 
   /**
-   * Attempts to mount a locally extracted Lost Saga map bundle (`.msh`, `.txt`, `.dds`)
-   * from `/assets/origin/maps/<mapName>/` (gitignored). Keeps the collision surface when running without local origin assets.
+   * Loads the bundled map visual. Collision remains available if a request fails.
    */
   async tryLoadOriginMapVisual(
     mapName = "colosseum01",
@@ -418,7 +417,7 @@ export class ArenaRenderer {
   ): Promise<boolean> {
     const token = loadToken ?? ++this.buildOriginLoadToken;
     try {
-      const baseUrl = `/assets/origin/maps/${mapName}`;
+      const baseUrl = `/assets/maps/${mapName}`;
       const manifestRes = await fetch(`${baseUrl}/manifest.json`);
       if (!manifestRes.ok) return false;
       const contentType = manifestRes.headers.get("content-type") ?? "";

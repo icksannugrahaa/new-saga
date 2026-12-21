@@ -1,0 +1,54 @@
+material
+{
+	technique
+	{
+		pass
+		{
+			cull none
+			shader_group AnimateToonShade
+			shadow_cast true
+			light_iterate true
+			texture_unit
+			{
+				use_light_texture true
+				tex_address_mode clamp
+				alpha_blend selectarg2 texture diffuse
+			}
+			texture_unit
+			{
+				texture fighter_band.dds
+				tex_coord_set 1
+				filtering none
+				custom_value 1
+				color_blend add current tfactor
+				alpha_blend modulate current texture
+			}
+		}
+		pass
+		{
+			scene_blend add zero src_color
+			depth_write false
+			cull none
+			lighting false
+			shader_group Animate
+			texture_unit
+			{
+				texture fighter_band.dds
+				filtering none
+				custom_value 1
+			}
+		}
+		pass
+		{
+			cull clockwise
+			shader_group AnimateOutLine
+			custom_param OutLineColor colorvalue 0.161 0.086 0.086 1.000
+			custom_param OutLineThickness float 1.450
+			texture_unit
+			{
+				color_blend selectarg2 texture diffuse
+				alpha_blend selectarg2 texture diffuse
+			}
+		}
+	}
+}

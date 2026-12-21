@@ -1,0 +1,29 @@
+material
+{
+	emissive 1.0 1.0 1.0
+	technique
+	{
+		pass
+		{
+			shader_group Animate
+			texture_unit
+			{
+				texture space_suit.dds
+				filtering none
+				custom_value 1
+			}
+		}
+		pass
+		{
+			cull clockwise
+			shader_group AnimateOutLine
+			custom_param OutLineColor colorvalue 0.000 0.000 0.000 1.000
+			custom_param OutLineThickness float 1.000
+			texture_unit
+			{
+				color_blend selectarg2 texture diffuse
+				alpha_blend selectarg2 texture diffuse
+			}
+		}
+	}
+}

@@ -1,0 +1,115 @@
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture colosseum01_lm.dds
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture colosseum_field.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture colosseum01_lm.dds
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture colosseum_outer.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture colosseum01_lm.dds
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture colosseum_column.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture colosseum01_lm.dds
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture colosseum_eagle.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture colosseum01_lm.dds
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture colosseum_side.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}

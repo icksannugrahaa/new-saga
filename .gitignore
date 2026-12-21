@@ -19,9 +19,8 @@ test-results/
 !.env.example
 /apps/api/data/
 
-# Local game files and imported assets
+# Local source archives and extraction workspace
 /origin/
-/apps/web/public/assets/origin/
 
 # Local audit reports and playtest results
 /audit-hero/

@@ -1,0 +1,19 @@
+{
+  "name": "cube_agora",
+  "meshFile": "cube_agora.msh",
+  "materialFile": "cube_agora.txt",
+  "collisionFile": "cube_agora.cms",
+  "floorYCm": 1898,
+  "floorCenterCm": [
+    124,
+    87
+  ],
+  "textures": [
+    "cubic_agora_lm.dds",
+    "cubic2_yellow.dds",
+    "cubic2_blue.dds",
+    "cubic2_green.dds",
+    "cubic2_red.dds"
+  ],
+  "missingTextures": []
+}

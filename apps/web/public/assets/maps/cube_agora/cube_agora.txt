@@ -1,0 +1,96 @@
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture cubic_agora_lm.dds
+				filtering none
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture cubic2_yellow.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture cubic_agora_lm.dds
+				filtering none
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture cubic2_blue.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture cubic_agora_lm.dds
+				filtering none
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture cubic2_green.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture cubic_agora_lm.dds
+				filtering none
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture cubic2_red.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}

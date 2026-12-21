@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -526,7 +526,6 @@ describe("io3d DDS parser", () => {
 });
 
 function findSampleFiles(dir: string, ext: string): string[] {
-  if (!existsSync(dir)) return [];
   const results: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
@@ -539,17 +538,12 @@ function findSampleFiles(dir: string, ext: string): string[] {
   return results.sort();
 }
 
-// The web pack retains the original binary formats even after the large client
-// extraction has been removed. Prefer the dedicated samples when available.
-const extractedSamples = path.resolve(process.cwd(), "../../origin/unpacked/sample");
-const SAMPLE_ROOT = existsSync(extractedSamples)
-  ? extractedSamples
-  : path.resolve(process.cwd(), "../../apps/web/public/assets/origin/heroes");
-const hasSamples = existsSync(SAMPLE_ROOT);
+const ASSET_ROOT = path.resolve(process.cwd(), "../../apps/web/public/assets");
+const HEROES_DIR = path.join(ASSET_ROOT, "heroes");
 
-describe.skipIf(!hasSamples)("io3d real extracted LS sample assets", () => {
+describe("io3d bundled hero assets", () => {
   it("parses all extracted .skl sample files without NaN", () => {
-    const files = findSampleFiles(SAMPLE_ROOT, ".skl");
+    const files = findSampleFiles(HEROES_DIR, ".skl");
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
       const buf = readFileSync(file);
@@ -564,7 +558,7 @@ describe.skipIf(!hasSamples)("io3d real extracted LS sample assets", () => {
   });
 
   it("parses all extracted .msh sample files without NaN", () => {
-    const files = findSampleFiles(SAMPLE_ROOT, ".msh");
+    const files = findSampleFiles(HEROES_DIR, ".msh");
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
       const buf = readFileSync(file);
@@ -581,7 +575,7 @@ describe.skipIf(!hasSamples)("io3d real extracted LS sample assets", () => {
   });
 
   it("parses all extracted .ani sample files without NaN", () => {
-    const files = findSampleFiles(SAMPLE_ROOT, ".ani");
+    const files = findSampleFiles(HEROES_DIR, ".ani");
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
       const buf = readFileSync(file);
@@ -598,7 +592,7 @@ describe.skipIf(!hasSamples)("io3d real extracted LS sample assets", () => {
   });
 
   it("parses all extracted .dds sample files into valid RGBA buffers", () => {
-    const files = findSampleFiles(SAMPLE_ROOT, ".dds");
+    const files = findSampleFiles(HEROES_DIR, ".dds");
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
       const buf = readFileSync(file);
@@ -709,11 +703,8 @@ material
     expect(mats[1].diffuseTexCoordSet).toBe(0);
   });
 
-  const COLOSSEUM_DIR = path.resolve(
-    process.cwd(),
-    "../../apps/web/public/assets/origin/maps/colosseum01"
-  );
-  it.skipIf(!existsSync(COLOSSEUM_DIR))(
+  const COLOSSEUM_DIR = path.join(ASSET_ROOT, "maps/colosseum01");
+  it(
     "parses extracted colosseum01 .cms, .msh, and .txt files",
     () => {
       const cmsBuf = readFileSync(path.join(COLOSSEUM_DIR, "colosseum01.cms"));
@@ -770,11 +761,7 @@ material
     expect(mats[0].outlineThickness).toBeCloseTo(1.45, 3);
   });
 
-  const HEROES_DIR = path.resolve(
-    process.cwd(),
-    "../../apps/web/public/assets/origin/heroes"
-  );
-  it.skipIf(!existsSync(HEROES_DIR))(
+  it(
     "parses extracted human_man.skl, normal.skl, and knight_body.msh",
     () => {
       const manBuf = readFileSync(

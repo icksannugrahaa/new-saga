@@ -3,7 +3,7 @@
 Dokumen ini adalah panduan arsitektur hidup untuk **San Saga**, sebuah **Web 3D Action Arena Brawler** yang terinspirasi dari mekanik inti *Lost Saga* sepenuhnya di browser.
 
 > [!NOTE]
-> Port web ini memakai sumber, konfigurasi, dan aset lokal di `origin`. Browser dan server menjalankan simulasi TypeScript yang sama dengan sebagian logika C++ LSClient melalui WebAssembly. Referensi komunitas berikut membantu pembacaan format dan perancangan awal.
+> Game memuat aset dari `apps/web/public/assets/`. Proses impor memakai sumber lokal di `origin/`. Browser dan server menjalankan simulasi TypeScript yang sama dengan sebagian logika C++ LSClient melalui WebAssembly. Referensi komunitas berikut membantu pembacaan format dan perancangan awal.
 > - **`vexakuro67/lostsaga-database`** ([lostsaga-database.vercel.app](https://lostsaga-database.vercel.app)) — katalog JSON hero, gear, skill, sprite ikon UI, dan pola parser config `.ini.iop`.
 > - **`Trisnox/lost-saga-io3d`** & **`losadev.wiki`** — referensi format biner `io3DEngine` (`.skl`, `.msh`, `.ani`, material `.txt` + `.dds`).
 > - **`Trisnox/Lost-Saga-GD-Scraper`** — referensi konsep pemisahan mesh dasar vs tekstur *Gear Design (GD)* per slot.
@@ -73,7 +73,7 @@ Angka dalam kurung menunjukkan biaya dalam unit gauge client. Pemulihan dasar sa
 
 `apps/web/scripts/bake-contacts.mjs` membaca transformasi tulang dan kotak benturan dari data `.cms` versi 5500 untuk 91 aksi. Hasilnya ada di `lsContactBoxes.ts`. Simulasi menguji posisi senjata, tangan atau kaki saat ayunan berlangsung. Tombol `F3` menampilkan kotak yang dipakai simulasi. Efek benturan memakai titik pada kotak yang paling dekat dengan pusat tubuh lawan. Arah serangan menentukan animasi reaksi dari depan atau belakang.
 
-Untuk menjalankan game dengan hasil impor yang sudah tersedia, pertahankan `apps/web/public/assets/origin/` dan berkas TypeScript di `packages/shared/src/data/catalog/`. Perintah `pnpm dev:web`, `pnpm test` dan `pnpm build` dapat dijalankan tanpa mengekstrak ulang `origin/LS.rar`. Langkah impor berikut hanya diperlukan untuk memperbarui data dari sumber client.
+Repositori menyertakan aset di `apps/web/public/assets/` dan berkas TypeScript di `packages/shared/src/data/catalog/`. Perintah `pnpm dev:web`, `pnpm test` dan `pnpm build` dapat dijalankan tanpa mengekstrak ulang `origin/LS.rar`. Langkah impor berikut hanya diperlukan untuk memperbarui data dari sumber client.
 
 Setelah ekstraksi, referensi C++ berada di `origin/extracted/src/src/LSClient/`, khususnya `ioBaseChar.cpp`, `ioAttackAttribute.cpp`, `ioContactWeapon.cpp`, `ioWeapon.cpp`, `ioBaseCharApplyWoundedNew.cpp`, `ioMagicStaffItem.cpp`, `ioBowItem.cpp`, `ioChargeComboItem.cpp`, `ioTeleportSkill.cpp`, `ioChargeContactWeaponItem.cpp`, `ioRollingDash.cpp` dan `ioExtendAssaultDash.cpp`. Untuk jejak senjata, lihat `ioAniEventHandler.cpp` dan `ioMeshTrailer.cpp` di `io3DEngine`. Untuk memperbarui data dari salinan lokal, jalankan perintah berikut dari root proyek.
 
@@ -88,9 +88,9 @@ pnpm typecheck
 pnpm build
 ```
 
-Perintah `pnpm import:battle` membaca `Shipping/rs.iop` dan `Shipping/map.iop`. Hasil sementara disimpan di `.turbo/origin/`. Git mengabaikan aset di `apps/web/public/assets/origin/`. Jalankan impor ulang jika folder aset tidak ikut tersalin. Gunakan Node.js yang mendukung `node:zlib.crc32` dan impor TypeScript langsung. Impor diuji dengan Node.js 26.12.
+Perintah `pnpm import:battle` membaca `Shipping/rs.iop` dan `Shipping/map.iop`. Hasil sementara disimpan di `.turbo/origin/`. Impor memperbarui aset di `apps/web/public/assets/heroes/` dan `apps/web/public/assets/hud/`. Gunakan Node.js yang mendukung `node:zlib.crc32` dan impor TypeScript langsung. Impor diuji dengan Node.js 26.12.
 
-- `scripts/import-origin-hud.mjs` mengekspor 56 sprite dari atlas `uiimageset.xml`. Posisi delapan potret dan empat skill mengikuti `minisoldierselectwnd.xml` dan `skilllistwnd.xml`. Panel sandbox dan menu tetap khusus web.
+- `scripts/import-origin-hud.mjs` mengekspor 150 sprite dari atlas `uiimageset.xml`. Posisi potret dan ikon skill mengikuti `minisoldierselectwnd.xml` dan `skilllistwnd.xml`. Panel sandbox dan menu tetap khusus web.
 - `scripts/import-origin-effects.mjs` menghasilkan 119 skrip efek, 116 tekstur dan 43 mesh. Importer juga mengekspor 86 suara dan penanda audio untuk 111 aksi, termasuk suara ayunan, benturan dan tangkisan. Penanda animasi dan konfigurasi senjata mengatur efek pada karakter, lingkaran target, proyektil serta benturan. Sebanyak 54 aksi menggunakan jejak senjata dari `trail_s`, `trail_e` dan titik kontrol mesh. Sebanyak 22 aksi mengubah skala tangan selama animasi. Renderer membatasi partikel awal hingga empat per emitter dan menyederhanakan pencahayaan.
 - `ioRollingDash.cpp` dan `hunter_dash_rolling.ani` mengatur roll Ranger. Gerakan berlangsung 27 frame, menerima input lanjutan mulai frame 12 dan menjalankannya saat roll selesai. Tahan `D` pada urutan kombo yang sesuai untuk memakai variasi serangan kedua atau ketiga Titan dan serangan keempat Knight.
 
@@ -165,7 +165,7 @@ Aktifkan **Unlimited Skills** untuk mengisi gauge semua hero pemain dan menghent
 | Viking | 5,1 | Lari 6,73 | 13 | Tahan D untuk tebasan berat atau gunakan Cow Fork saat terpukul |
 | Taekwon Master | 6 | Lari 7,92 | 11 | Tahan D untuk melontarkan lawan atau sambung D kedua saat melompat |
 
-**Permukaan map.** Importer memakai berkas `.cms` dan `manifest.json` lokal di `apps/web/public/assets/origin/maps/<nama-map>/`. Hasilnya berupa 1.105 segitiga pijakan untuk simulasi 60 Hz di web dan server. Pengambilan sampel lantai memperhitungkan kemiringan dan ketinggian. Tabrakan setiap dinding vertikal dan ornamen belum dimodelkan.
+**Permukaan map.** Importer memakai berkas `.cms` dan `manifest.json` lokal di `apps/web/public/assets/maps/<nama-map>/`. Hasilnya berupa 1.105 segitiga pijakan untuk simulasi 60 Hz di web dan server. Pengambilan sampel lantai memperhitungkan kemiringan dan ketinggian. Tabrakan setiap dinding vertikal dan ornamen belum dimodelkan.
 
 - **Colosseum** memiliki lantai terbuka dan batas ring-out mengikuti tepi arena.
 - **Cube Agora** memiliki teras bertingkat, lubang, dan dua pelontar. Balok tinggi menghalangi gerakan dan proyektil dari bawah.
@@ -386,7 +386,7 @@ Untuk tetap produktif selama **client Lost Saga masih dalam proses download**, p
 ##### Phase 8C — Origin Client Bridge, `ioPlayStage` Camera & `LSClient` Combat Parity ✅
 - [x] **Phase 8C-1 (Slice Ini)**:
   - [x] Parser biner **`.cms`** (`parseCms.ts`, `COL_MESH_TOKEN`, v5000) & parser script material **`.txt`** (`parseMaterialTxt.ts`, `LightMap` + `tex_coord_set 1`).
-  - [x] Script ekstraktor map lokal `scripts/extract-origin-map.mjs` (`colosseum01`, `cube_agora`, `coalmine01` → `apps/web/public/assets/origin/maps/`, diabaikan di `.gitignore`).
+  - [x] Script ekstraktor map lokal `scripts/extract-origin-map.mjs` (`colosseum01`, `cube_agora`, `coalmine01` → `apps/web/public/assets/maps/`).
   - [x] Bridge Three.js: `createToonGradientMap`, `applyToonCelShading` (`ioEdgeRender` black outline), `buildThreeMultiMaterialMesh` (`uv0` + `uv1`), dan `buildThreeCollisionWireframe`.
   - [x] Port **Kamera Arcade `ioPlayStage.cpp`** (`fov = 45`, rasio `height=400 / dist=1000 / lookat=200`, shake stepped **`60ms`**) + **skybox siang cerah** + auto-load visual map origin asli (`tryLoadOriginMapVisual`) di `Renderer.ts` + toon outline di `EntityView.ts`.
 - [x] **Phase 8C-2 (Combat Parity)**:

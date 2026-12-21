@@ -1,0 +1,38 @@
+material
+{
+	ambient 0.0 0.0 0.0
+	emissive 1.0 1.0 1.0
+	technique
+	{
+		pass
+		{
+			scene_blend add src_alpha inv_src_alpha
+			lighting false
+			shader_group Animate
+			texture_unit
+			{
+				texture ice_staff.dds
+				custom_value 1
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.5 0.6
+	technique
+	{
+		pass
+		{
+			scene_blend add src_alpha one
+			depth_write false
+			shader_group Animate
+			texture_unit
+			{
+				texture ice_staff_eff.dds
+				scroll_anim 0.050 0.000
+				rotate_anim 10.000
+			}
+		}
+	}
+}

@@ -1,0 +1,20 @@
+{
+  "name": "colosseum01",
+  "meshFile": "colosseum01.msh",
+  "materialFile": "colosseum01.txt",
+  "collisionFile": "colosseum01.cms",
+  "floorYCm": 1425,
+  "floorCenterCm": [
+    28,
+    196
+  ],
+  "textures": [
+    "colosseum01_lm.dds",
+    "colosseum_field.dds",
+    "colosseum_outer.dds",
+    "colosseum_column.dds",
+    "colosseum_eagle.dds",
+    "colosseum_side.dds"
+  ],
+  "missingTextures": []
+}

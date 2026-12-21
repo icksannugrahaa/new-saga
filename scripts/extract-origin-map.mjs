@@ -2,7 +2,7 @@
 /**
  * Zero-dependency extractor that pulls a Lost Saga map bundle
  * (`.msh`, `.txt` material script, optional `.cms` collision mesh, and referenced `.dds` textures)
- * from `Shipping/map.iop` into gitignored `apps/web/public/assets/origin/maps/<mapName>/`.
+ * from `Shipping/map.iop` into `apps/web/public/assets/maps/<mapName>/`.
  */
 
 import fs from "node:fs";
@@ -10,7 +10,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 
 const DEFAULT_MAP_IOP = "origin/extracted/src/src/io3DEngine/Shipping/map.iop";
-const OUT_BASE = "apps/web/public/assets/origin/maps";
+const OUT_BASE = "apps/web/public/assets/maps";
 const DEFAULT_PASSWORDS = [
   "iosuccess#@",
   "eE39DkE!%E0",

@@ -81,7 +81,7 @@ export class OriginEffects {
     private skeleton?: THREE.Skeleton
   ) {
     if (!fetchTexture) return;
-    loading ??= fetch("/assets/origin/heroes/effects.json")
+    loading ??= fetch("/assets/heroes/effects.json")
       .then(response => response.json())
       .then(async (data: Pack) => {
         const layers = Object.values(data.effects).flat();
@@ -89,7 +89,7 @@ export class OriginEffects {
         for (const cue of Object.values(data.trails ?? {}).flat()) files.add(cue.texture);
         const meshes = new Set(layers.flatMap(layer => layer.mesh ? [layer.mesh] : []));
         await Promise.all([...meshes].map(async name => {
-          const response = await fetch("/assets/origin/heroes/meshes/" + name + ".msh");
+          const response = await fetch("/assets/heroes/meshes/" + name + ".msh");
           if (!response.ok) return;
           const msh = parseMsh(await response.arrayBuffer());
           const material = new THREE.MeshBasicMaterial();
@@ -103,7 +103,7 @@ export class OriginEffects {
         }));
         pack = data;
       })
-      .catch(() => { /* The optional effect pack is independent of character loading. */ });
+      .catch(() => { /* An effect load failure should not block character loading. */ });
   }
 
   static supports(name: string) {

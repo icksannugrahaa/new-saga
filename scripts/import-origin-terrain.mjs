@@ -8,7 +8,7 @@ const lines = [
 ];
 // Exclude scenery, roofs and the catch planes underneath the maps.
 for (const [name, min, max] of [["colosseum01", -1, 1], ["cube_agora", -5.5, 8], ["coalmine01", -3, 4.5]]) {
-  const root = "apps/web/public/assets/origin/maps/" + name + "/";
+  const root = "apps/web/public/assets/maps/" + name + "/";
   const { floorYCm, floorCenterCm: [cx, cz] } = JSON.parse(readFileSync(root + "manifest.json"));
   const bytes = readFileSync(root + name + ".cms");
   const { vertices, indices } = parseCms(bytes.buffer, bytes.byteOffset, bytes.length);

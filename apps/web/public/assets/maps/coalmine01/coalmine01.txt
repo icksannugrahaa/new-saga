@@ -1,0 +1,348 @@
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture coalmine_lm01.dds
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture coalmine_01.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture coalmine_lm01.dds
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture coalmine_03.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture coalmine_lm01.dds
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture westernm_barrel.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture coalmine_lm01.dds
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture coalmine_02.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			scene_blend add src_alpha inv_src_alpha
+			alpha_test greater 0
+			cull none
+			shader_group LightMap
+			texture_unit
+			{
+				texture coalmine_lm01.dds
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture cemetery_web.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture coalmine_lm01.dds
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture westernm_railroad.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture coalmine_lm01.dds
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture coalmine_04.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture coalmine_lm01.dds
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture safety_cap.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture coalmine_lm01.dds
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture coalmine_06.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture coalmine_lm01.dds
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture coalmine_07.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture coalmine_lm01.dds
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture coalmine_stone01.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture coalmine_lm01.dds
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture coalmine_stone02.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture coalmine_lm01.dds
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture coalmine_stone04.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture coalmine_lm01.dds
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture coalmine_stone05.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}
+material
+{
+	ambient 0.0 0.0 0.0
+	technique
+	{
+		pass
+		{
+			shader_group LightMap
+			texture_unit
+			{
+				texture coalmine_lm01.dds
+				color_blend add texture diffuse
+			}
+			texture_unit
+			{
+				texture coalmine_stone03.dds
+				tex_coord_set 1
+				filtering none
+				color_blend modulate texture current
+			}
+		}
+	}
+}

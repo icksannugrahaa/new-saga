@@ -8,7 +8,7 @@ import { parseDds } from "../packages/shared/dist/index.js";
 
 const shipping = "origin/extracted/src/src/io3DEngine/Shipping";
 const tmp = mkdtempSync(join(tmpdir(), "san-hud-"));
-const dest = "apps/web/public/assets/origin/hud";
+const dest = "apps/web/public/assets/hud";
 function readPack(pack, filter) {
   execFileSync(process.execPath, ["scripts/unpack-iop.mjs", "--extract", shipping + "/" + pack + ".iop",
     "--filter", filter, "--out", tmp]);
@@ -41,12 +41,9 @@ try {
   const assets = {
     SoldierIconPack001: Array.from({length: 18}, (_, i) => String(i+1).padStart(3, "0")),
     SoldierIconPack002: Array.from({length: 10}, (_, i) => String(i+19).padStart(3, "0")),
-    BaseImage010: ["BlueHPGaugeBack","RedHPGaugeBack","BlueHPGauge","RedHPGauge","Skill_Command_Back"],
-    BaseImage012: ["Score_Team_Vs"],
-    BaseImage013: ["Score_Back","Score_Team_Number_Blue","Score_Team_Number_Red"],
-    BaseImage002: ["iconeffect_1","changeui_x"],
+    BaseImage010: ["BlueHPGaugeBack","RedHPGaugeBack","BlueHPGauge","RedHPGauge"],
+    BaseImage013: ["Score_Team_Number_Blue","Score_Team_Number_Red"],
     UIIconPack1: ["item_weapon","item_suit","item_head","item_cloak"],
-    UIIconPack2: ["event_player_getitem_icon"],
   };
   for (const [i,slot] of ["weapon","armor","cap","cloak"].entries()) {
     assets["SkillIconPack"+(i+1)+"01"] = [...assets.SoldierIconPack001, ...assets.SoldierIconPack002].map(id=>"s"+id+"_"+slot);

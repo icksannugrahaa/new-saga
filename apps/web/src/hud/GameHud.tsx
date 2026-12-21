@@ -23,7 +23,7 @@ import {
 import { ARENA_OPTIONS, useGameStore, type ArenaVisualTheme } from "../store/gameStore";
 
 import "./battle.css";
-import { portrait, skillIcon, sprite } from "./sprites";
+import { emptySlotIcon, portrait, skillIcon, sprite } from "./sprites";
 
 const skillButtons = { trinket: BTN_SKILL_T, armor: BTN_SKILL_A, helm: BTN_SKILL_H, weapon: BTN_SKILL_W };
 const DISPLAY_SKILL_ORDER: readonly GearSlot[] = [
@@ -592,7 +592,7 @@ export function GameHud({
               const key = skill && skill.passive ? "PASSIVE" : keyLabels[slot];
               const status = !skill ? "Dropped" : restriction || (skill.passive ? "Passive" : !charged ?
                 Math.ceil(localPlayer.skillCooldowns[slot]/TICK_RATE)+"s" : id !== hero.defaultSkills[slot] ? "Mixed" : "Ready");
-              const icon = id ? skillIcon(id) : "/assets/origin/hud/item_"+({armor:"suit",helm:"head",weapon:"weapon",trinket:"cloak"}[slot])+".png";
+              const icon = id ? skillIcon(id) : emptySlotIcon(slot);
               return <button key={slot} disabled={!ready} onClick={() => onAction(skillButtons[slot])}
                 aria-label={name+" · "+status} title={name+" · "+status+(skill ? "\n"+skill.description : "")}
                 className={localPlayer.activeSkillSlot === slot ? "casting" : ""}>

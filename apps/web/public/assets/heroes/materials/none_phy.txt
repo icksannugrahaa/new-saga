@@ -1,0 +1,15 @@
+material
+{
+	technique
+	{
+		pass
+		{
+			scene_blend add src_alpha inv_src_alpha
+			shader_group Animate
+			texture_unit
+			{
+				texture none.dds
+			}
+		}
+	}
+}

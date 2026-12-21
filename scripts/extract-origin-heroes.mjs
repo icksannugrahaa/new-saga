@@ -3,8 +3,8 @@
  * Zero-dependency extractor that pulls Lost Saga's real skeleton pair (`human_man.skl` + `normal.skl`),
  * shared base parts (`human_body`, `human_face_1`, `hair_01`, `halfhair_01`),
  * base mercenary gear sets,
- * and their `.ani` clips from `Shipping/rs.iop` and `Shipping/map.iop` into gitignored
- * `apps/web/public/assets/origin/heroes/`.
+ * and their `.ani` clips from `Shipping/rs.iop` and `Shipping/map.iop` into
+ * `apps/web/public/assets/heroes/`.
  */
 
 import { expansion } from "./expansion.mjs";
@@ -15,7 +15,7 @@ import zlib from "node:zlib";
 
 const RS_IOP = "origin/extracted/src/src/io3DEngine/Shipping/rs.iop";
 const MAP_IOP = "origin/extracted/src/src/io3DEngine/Shipping/map.iop";
-const OUT_DIR = "apps/web/public/assets/origin/heroes";
+const OUT_DIR = "apps/web/public/assets/heroes";
 const DEFAULT_PASSWORDS = [
   "iosuccess#@",
   "eE39DkE!%E0",

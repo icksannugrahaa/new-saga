@@ -15,7 +15,7 @@ export class SfxManager {
 
   private async load(ctx: AudioContext) {
     this.loading = true;
-    const base = "/assets/origin/heroes/";
+    const base = "/assets/heroes/";
     try {
       const response = await fetch(base + "sounds.json");
       if (!response.ok) return;
@@ -33,7 +33,7 @@ export class SfxManager {
         if (this.ctx === ctx) this.clips.set(file, buffer);
       }));
     } catch {
-      // Keep the oscillator fallback when the optional origin pack is absent.
+      // Keep the oscillator fallback if loading the sound pack fails.
     }
   }
 

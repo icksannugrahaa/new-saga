@@ -70,10 +70,10 @@ pnpm test
 pnpm build
 ```
 
-### Data dan aset lokal
+### Data dan aset
 
 - API membuat database SQLite di `apps/api/data/san-saga.db` saat pertama dijalankan. Gunakan `DB_PATH` untuk mengubah lokasinya.
-- Git mengabaikan `origin/` dan `apps/web/public/assets/origin/`. Tanpa paket aset lokal, aplikasi memakai model cadangan. Beberapa tes yang memerlukan aset tersebut akan dilewati.
+- Model, animasi, efek, suara, peta, dan ikon ikut saat repo di-clone. Aset ini berada di [apps/web/public/assets](apps/web/public/assets/). Folder `origin/` tetap diabaikan Git dan hanya diperlukan untuk mengimpor ulang data sumber atau mengompilasi ulang WebAssembly.
 - Build biasa memakai modul WebAssembly yang sudah tersedia di [origin.generated.ts](packages/shared/src/sim/wasm/origin.generated.ts). Modul ini memuat hasil kompilasi sebagian kode LSClient. Periksa izin distribusinya sebelum memublikasikan repositori.
 
 Untuk menguji tiap hero secara manual, lihat [panduan uji 20 hero tambahan](panduan-uji-20-hero.md). Rincian arsitektur dan mekanik pertarungan ada di [dokumen desain](lost-saga-web-remake-blueprint.md).

@@ -1,0 +1,2 @@
+# Material scripts are exported with Windows line endings.
+apps/web/public/assets/**/*.txt text eol=crlf

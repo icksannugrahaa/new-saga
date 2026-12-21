@@ -80,7 +80,7 @@ export type OriginCharacterInstance = {
   dispose: () => void;
 };
 
-const BASE_URL = "/assets/origin/heroes";
+const BASE_URL = "/assets/heroes";
 // Scale Lost Saga crouched combat stance to match San Saga ~2.0m hurtbox height.
 const ORIGIN_CHAR_OPTS = { scale: 0.0135, flipZ: true };
 
@@ -228,9 +228,9 @@ function fetchAni(fileName: string): Promise<IoAnimationData | null> {
 }
 
 /**
- * Loads a playable Lost Saga character assembled from locally extracted
+ * Loads a playable character assembled from bundled
  * `.skl` (`human_man.skl` + `normal.skl`), `.msh`, `.txt`, `.dds`, and `.ani` files.
- * Returns `null` cleanly if `/assets/origin/heroes/manifest.json` is unavailable.
+ * Returns `null` cleanly if `/assets/heroes/manifest.json` is unavailable.
  */
 export async function loadOriginCharacter(
   heroId: HeroId

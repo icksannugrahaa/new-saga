@@ -5,7 +5,7 @@ import { parseAni } from "../packages/shared/dist/io3d/parseAni.js";
 import { TICK_RATE } from "../packages/shared/dist/sim/constants.js";
 import { bakeContacts } from "../apps/web/scripts/bake-contacts.mjs";
 
-const root = "apps/web/public/assets/origin/heroes";
+const root = "apps/web/public/assets/heroes";
 const manifest = JSON.parse(readFileSync(root + "/manifest.json", "utf8"));
 const { clips } = manifest;
 const { common, heroes, skills, attacks, buffs, bindings } = JSON.parse(readFileSync(process.argv[2] ?? "origin/unpacked/gameplay/combat.json","utf8"));

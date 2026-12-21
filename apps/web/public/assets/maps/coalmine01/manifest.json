@@ -1,0 +1,30 @@
+{
+  "name": "coalmine01",
+  "meshFile": "coalmine01.msh",
+  "materialFile": "coalmine01.txt",
+  "collisionFile": "coalmine01.cms",
+  "floorYCm": 1414,
+  "floorCenterCm": [
+    125,
+    1106
+  ],
+  "textures": [
+    "coalmine_lm01.dds",
+    "coalmine_01.dds",
+    "coalmine_03.dds",
+    "westernm_barrel.dds",
+    "coalmine_02.dds",
+    "cemetery_web.dds",
+    "westernm_railroad.dds",
+    "coalmine_04.dds",
+    "safety_cap.dds",
+    "coalmine_06.dds",
+    "coalmine_07.dds",
+    "coalmine_stone01.dds",
+    "coalmine_stone02.dds",
+    "coalmine_stone04.dds",
+    "coalmine_stone05.dds",
+    "coalmine_stone03.dds"
+  ],
+  "missingTextures": []
+}

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createServer } from "vite";
 import * as THREE from "three";
@@ -9,11 +9,10 @@ import {
 } from "@san-saga/shared";
 import { LS_MOVES } from "../../../packages/shared/dist/data/catalog/lsAttackCues.js";
 
-const assets = new URL("../public/assets/origin/heroes/", import.meta.url);
+const assets = new URL("../public/assets/heroes/", import.meta.url);
 const manifest = new URL("manifest.json", assets);
-const options = { skip: !existsSync(manifest) && "Local hero pack unavailable" };
 
-test("combat timings match the selected ANI files", options, () => {
+test("combat timings match the selected ANI files", () => {
   const { clips } = JSON.parse(readFileSync(manifest));
   const timings = new Map();
   for (const [track, move] of Object.entries(LS_MOVES)) {
@@ -95,7 +94,7 @@ function checkMotion(view, id, name, inputs) {
   }
 }
 
-test("each hero loads the default gear and can play the simulated actions", options, async t => {
+test("each hero loads the default gear and can play the simulated actions", async t => {
   const { clips, heroes, baseParts } = JSON.parse(readFileSync(manifest));
   const vite = await createServer({
     configFile: false, server: { middlewareMode: true, hmr: false, watch: null },
