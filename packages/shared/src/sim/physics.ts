@@ -86,6 +86,8 @@ export function integratePlayerPhysics(
   let triggeredJumpPadId: string | null = null;
   let brokenRailing: { id: string; pos: Vec3 } | null = null;
 
+  const before = player.groundSpeedBefore;
+  player.groundSpeedBefore = undefined;
   if (player.state === "DROP_OUT" || player.state === "KO") {
     return { landed, droppedOut, wallBounced, triggeredJumpPadId, brokenRailing };
   }
@@ -102,6 +104,17 @@ export function integratePlayerPhysics(
 
   const action = player.activeMoveId ? findMoveDef(weaponHero(player), player.activeMoveId) : null;
   let correctionX = 0, correctionZ = 0;
+  // The FSM sets velocity after physics. Carry the prior scalar through
+  // snapshots so ProcessCurMoveSpeed uses the mean speed on the next step.
+  if (before !== undefined && (player.state === "IDLE" || player.state === "RUN" ||
+      player.state === "SPRINT" || action?.moveAttack)) {
+    const after = Math.hypot(player.vel.x, player.vel.z);
+    if (after > 0) {
+      const correction = (before / after - 1) * DT * 0.5;
+      correctionX = player.vel.x * correction;
+      correctionZ = player.vel.z * correction;
+    }
+  }
   // Horizontal friction for states without direct movement control
   const controlledMove =
     (action?.moveAttack && player.stateFrame >= (action.preFrames ?? 0)) ||

@@ -458,7 +458,11 @@ export function clientConfig(rs, clips, castEffects, shared) {
     }
   }
   const room = ini(rs, "mode/fightmode/sp2_fight_mode1_map1").map;
+  const moveStat = rs.byLowerPath.has("config/sp2_stat_attribute.ini")
+    ? Object.values(ini(rs, "sp2_stat_attribute")).find(entry => entry.attribute_id === "MOVE_SPEED_UP")
+    : undefined;
   return { common: {
+    moveSpeedWidth: moveStat?.change_width,
     fallSpeed: common.fall_damage_gravity_amount / 100,
     fallDamage: ini(rs, "mode/fightmode/sp2_fight_mode").fall.fall_damage,
     // ioPlayStage::GetRoomGravity uses the map setting for weapon rebounds.

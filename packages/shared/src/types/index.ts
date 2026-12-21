@@ -412,6 +412,8 @@ export type PlayerState = {
   /** Transform */
   pos: Vec3;
   vel: Vec3;
+  /** Initial speed for the next ground displacement, only while speed changes. */
+  groundSpeedBefore?: number;
   facing: number; // yaw angle in radians (0 = +z, PI/2 = +x)
   grounded: boolean;
   /** Vitals (mirrored from active roster slot) */

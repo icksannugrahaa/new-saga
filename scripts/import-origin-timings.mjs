@@ -9,6 +9,9 @@ const root = "apps/web/public/assets/heroes";
 const manifest = JSON.parse(readFileSync(root + "/manifest.json", "utf8"));
 const { clips } = manifest;
 const { common, heroes, skills, attacks, buffs, bindings } = JSON.parse(readFileSync(process.argv[2] ?? "origin/unpacked/gameplay/combat.json","utf8"));
+// ioStatAttribute::InitINIValue defaults change_width to FLOAT05.
+// Older local packs do not include the stat attribute table.
+common.moveSpeedWidth ??= 0.5;
 const stand = readFileSync(root + "/animations/" + Object.values(clips)[0].stand_fr);
 common.standMs = Math.round(parseAni(stand.buffer, stand.byteOffset, stand.length).totalTimeMs * common.standRate);
 // The hard-landing reaction bounces inside the ANI, up to the knock_down marker.
